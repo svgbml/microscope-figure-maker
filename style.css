@@ -32,7 +32,7 @@ button:disabled, select:disabled { color:var(--dim); border-style:dashed; cursor
 .file input { position:absolute; opacity:0; width:1px; height:1px }
 
 header { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; padding:.6rem 1rem; background:var(--plate); border-bottom:1px solid var(--rule) }
-#status { flex:1 1 12rem; color:var(--dim) }
+#status { flex:1 1 12rem; max-width:none; color:var(--dim) }
 #update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1rem; background:var(--wash); border-bottom:2px solid var(--stain) }
 #update p { flex:1 1 18rem }
 
