@@ -1,0 +1,61 @@
+{
+ "gray8.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 1,
+  "sum": 128993456.0
+ },
+ "gray16-be-lzw-predictor.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 1,
+  "sum": 30349109101.0
+ },
+ "gray16-deflate-tiled.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 1,
+  "sum": 30349109101.0
+ },
+ "float32.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 1,
+  "sum": 6635666.25
+ },
+ "rgb-packbits.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 3,
+  "sum": 380954465.0
+ },
+ "rgb-planar-lzw.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 3,
+  "sum": 380954465.0
+ },
+ "white-is-zero.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 1,
+  "sum": 124738429.0
+ },
+ "pillow-lzw.tif": {
+  "w": 160,
+  "h": 120,
+  "channels": 1,
+  "sum": 1161352513.0
+ },
+ "palette.tif": {
+  "w": 50,
+  "h": 40,
+  "channels": 3,
+  "sum": 381394986.0
+ },
+ "stack": [
+  30349109101.0,
+  15174295537.0,
+  29678486963.0
+ ]
+}

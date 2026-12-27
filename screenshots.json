@@ -1,0 +1,8 @@
+{
+  "build": "node build.js",
+  "page": "dist/Microscope-Figure-Maker.html",
+  "dark": true,
+  "shots": [
+    { "name": "overview", "alt": "Het voorbeeld in Microscoopfiguur", "steps": [{ "click": "#example" }] }
+  ]
+}

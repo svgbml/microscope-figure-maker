@@ -1,0 +1,105 @@
+/* A light table: a neutral gray bench, because a coloured surround changes how you see a picture,
+   and a white sheet between two millimetre rulers. The two stains of histology do the rest:
+   haematoxylin (violet) for what you can press, eosin (pink) for what is chosen. */
+:root { color-scheme:light dark;
+  --bench:light-dark(#d9d9d9,#2b2b2b); --plate:light-dark(#fff,#1d1d1f); --ink:light-dark(#201d2b,#ecebf0); --dim:light-dark(#5a5766,#aeabb9); --rule:light-dark(#c4c2ca,#4a4852); --wash:light-dark(#efeef2,#2c2b31);
+  --stain:light-dark(#43307f,#b9a9f2); --stain-2:light-dark(#33235f,#d1c6f8); --on-stain:light-dark(#fff,#1f1640); --eosin:light-dark(#c2256a,#ff7fb0); --warn:light-dark(#9a1750,#ff9cc2);
+  --title:"Franklin Gothic Medium","ITC Franklin Gothic","Libre Franklin","Arial Narrow",Arial,sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--bench); font:15px/1.45 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3 { font-family:var(--title); font-weight:500; margin:0; line-height:1.2 }
+h1 { font-size:1.3rem }
+h2 { font-size:1.25rem }
+h3 { font-size:1.02rem; margin-top:.5rem }
+p { margin:0; max-width:68ch; overflow-wrap:anywhere }
+a { color:var(--stain) }
+button, .file, select, input[type=text], input[type=number], textarea { font:inherit; min-height:40px; padding:.3rem .75rem; border:1px solid var(--rule); border-radius:3px; background:var(--plate); color:var(--ink) }
+button, .file, select { cursor:pointer }
+button:hover:not(:disabled) { border-color:var(--stain); background:var(--wash) }
+button:disabled, select:disabled { color:var(--dim); border-style:dashed; cursor:not-allowed }
+.act, .file { background:var(--stain); border-color:var(--stain); color:var(--on-stain) }
+.act:hover:not(:disabled), .file:hover { background:var(--stain-2) }
+.act:disabled { background:var(--wash); border-color:var(--rule) }
+:focus-visible, .file:focus-within { outline:3px solid var(--eosin); outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+.tight { gap:.25rem }
+.dim { color:var(--dim) }
+.warn { color:var(--warn); font-weight:600 }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+
+header { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; padding:.6rem 1rem; background:var(--plate); border-bottom:1px solid var(--rule) }
+#status { flex:1 1 12rem; color:var(--dim) }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1rem; background:var(--wash); border-bottom:2px solid var(--stain) }
+#update p { flex:1 1 18rem }
+
+main { min-width:0; padding:1rem; display:flex; flex-direction:column; gap:1.5rem }
+#start { display:grid; gap:1rem; padding:clamp(.5rem,3vh,2.5rem) 26px 0 }
+#start h2 { font-size:clamp(1.8rem,3.6vw,2.9rem); line-height:1.08; max-width:24ch; text-wrap:balance }
+#start p { font-size:1.08rem }
+#stage { display:grid; grid-template-columns:26px minmax(0,1fr); grid-template-rows:26px auto auto; justify-content:start; flex:1; min-height:0; align-content:start; color:var(--dim) }
+#rulerX { grid-area:1/2 } #rulerY { grid-area:2/1 }
+#rulerX, #rulerY { display:block }
+#sheet { grid-area:2/2; position:relative; justify-self:start }
+#art { display:block; background:#fff }
+#sizeNote { grid-area:3/2; padding-top:.5rem }
+#slots button { position:absolute; padding:0; min-height:0; border-radius:0; border:0; background:none }
+.slot { cursor:grab }
+.slot:active { cursor:grabbing }
+.slot[aria-pressed=true] { outline:2px solid var(--eosin); outline-offset:1px; touch-action:none }
+.slot:focus-visible { outline-width:4px }
+#slots .empty { background:#f0f0f0; color:#5a5766; display:grid; place-items:center; align-content:center }
+#slots .empty:hover { background:#e6e2f3 }
+.empty b { position:absolute; left:.6rem; top:.4rem; font:700 1.1rem Arial,Helvetica,sans-serif; color:#201d2b }
+.empty span { padding:.5rem; color:#43307f; text-decoration:underline; text-underline-offset:3px }
+
+#side { background:var(--plate); border-left:1px solid var(--rule) }
+#side section { padding:1rem; display:grid; gap:.6rem; justify-items:start }
+#side section > * { max-width:100% }
+#side section + section { border-top:8px solid var(--bench) }
+.head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem; width:100% }
+.field { display:flex; gap:.25rem .75rem; align-items:center; justify-content:space-between; width:100% }
+.field input[type=number] { width:6rem }
+.fields { display:grid; gap:.4rem; width:100% }
+.field select { max-width:11rem }
+.slide { display:grid; grid-template-columns:6.2rem minmax(0,1fr) 4rem; gap:.5rem; align-items:center; width:100%; min-height:34px }
+.slide input { width:100%; accent-color:var(--stain) }
+.slide output { text-align:right; font-variant-numeric:tabular-nums }
+.check { display:flex; gap:.5rem; align-items:center; min-height:36px; cursor:pointer }
+.check input { width:1.15rem; height:1.15rem; accent-color:var(--stain) }
+#presets { flex:1 1 9rem; min-width:0; max-width:100% }
+#checks { margin:0; padding-left:1.1rem }
+#checks.good { font-weight:400; color:var(--ink) }
+#caption { width:100%; resize:vertical; font-size:.92rem }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgba(51,35,95,.9); color:#fff; font:500 2rem var(--title); pointer-events:none }
+dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(44rem,94vw); color:var(--ink); background:var(--plate) }
+dialog::backdrop { background:rgba(20,20,20,.7) }
+dialog h3 { margin:1rem 0 .3rem }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog form { margin-top:1rem }
+#ruler { width:min(70rem,96vw); max-width:none }
+#photo { position:relative; margin:1rem auto; width:fit-content; touch-action:none }
+#photoArt { display:block }
+#line { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none }
+#lineBack { stroke:#fff; stroke-width:4 } #lineFront { stroke:#b3195a; stroke-width:2 }
+.grip { position:absolute; width:44px; height:44px; min-height:0; padding:0; margin:-22px 0 0 -22px; border-radius:50%; border:0; cursor:move;
+  background:radial-gradient(circle,transparent 7px,#fff 7px 8px,#b3195a 8px 10px,#fff 10px 11px,transparent 11px) !important }
+.measure { display:flex; flex-wrap:wrap; gap:1.25rem; align-items:center }
+.measure form { flex:1 1 18rem; margin:0; display:grid; gap:.6rem }
+.measure .field { justify-content:start }
+#loupe { border:1px solid var(--rule) }
+
+@media (min-width:900px) {
+  body { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); height:100dvh }
+  body.working { grid-template-columns:minmax(0,1fr) 23rem }
+  header, #update { grid-column:1/-1 }
+  main { grid-row:3; overflow:auto }
+  #side { grid-row:3; overflow:auto }
+}
+@media (max-width:899px) { main { padding:.75rem } #start { padding-inline:.25rem } #side { border-left:0; border-top:1px solid var(--rule) } button, .file, select, input[type=text], input[type=number] { min-height:44px } .slide { min-height:44px } }
+#status:empty { flex-basis:0; min-height:0 }
+@media (max-width:899px) { .empty span { padding:1.6rem .2rem 0; font-size:.8rem } #status:empty { display:none } }

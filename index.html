@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Microscoopfiguur</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <label class="file"><span data-t="choose"></span><input type="file" id="files" multiple accept="image/*,.tif,.tiff"></label>
+  <button type="button" id="clear" data-t="clear"></button>
+  <p id="status" role="status"></p>
+  <button type="button" id="help" data-t="help"></button>
+  <button type="button" id="lang"></button>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="stage">
+    <canvas id="rulerX" aria-hidden="true"></canvas>
+    <canvas id="rulerY" aria-hidden="true"></canvas>
+    <div id="sheet"><canvas id="art" role="img"></canvas><div id="slots"></div></div>
+    <p id="sizeNote"></p>
+  </div>
+</main>
+<aside id="side" hidden>
+  <section id="panelBox">
+    <div class="head"><h2 id="panelTitle"></h2>
+      <div class="row tight"><button type="button" id="before"></button><button type="button" id="after"></button><button type="button" id="remove" data-t="remove"></button></div></div>
+    <p id="panelName" class="dim"></p>
+    <label class="field" id="layerRow"><span data-t="layer"></span><input type="number" id="layer" min="1" step="1"></label>
+
+    <h3 data-t="scaleTitle"></h3>
+    <p id="scaleState"></p>
+    <div class="row">
+      <input type="text" id="scale" inputmode="decimal" size="8">
+      <select id="scaleUnit"><option value="um" data-t="umPerPx"></option><option value="px" data-t="pxPerUm"></option></select>
+    </div>
+    <div class="row"><button type="button" id="measure" data-t="measure"></button></div>
+    <div class="row">
+      <select id="presets"></select>
+      <button type="button" id="presetSave" data-t="presetSave"></button>
+      <button type="button" id="presetDelete" data-t="presetDelete"></button>
+    </div>
+    <form id="presetForm" class="row" hidden><input type="text" id="presetName" maxlength="40"><button class="act" data-t="keep"></button></form>
+    <label class="field"><span data-t="barLength"></span><input type="text" id="bar" inputmode="decimal" size="8"></label>
+
+    <h3 data-t="viewTitle"></h3>
+    <label class="slide"><span data-t="zoom"></span><input type="range" id="zoom" min="0" max="100" step="any"><output id="zoomOut"></output></label>
+    <label class="slide"><span data-t="black"></span><input type="range" id="black"><output id="blackOut"></output></label>
+    <label class="slide"><span data-t="white"></span><input type="range" id="white"><output id="whiteOut"></output></label>
+    <label class="field" id="tintRow"><span data-t="tint"></span><select id="tint"></select></label>
+    <div class="row"><button type="button" id="auto" data-t="auto"></button><button type="button" id="reset" data-t="reset"></button><button type="button" id="same" data-t="same"></button></div>
+  </section>
+
+  <section>
+    <h2 data-t="figureTitle"></h2>
+    <div class="fields">
+      <label class="field"><span data-t="width"></span><input type="number" id="width" min="30" max="400" step="1"></label>
+      <label class="field"><span data-t="columns"></span><input type="number" id="columns" min="1" max="8" step="1"></label>
+      <label class="field"><span data-t="aspect"></span><select id="aspect"></select></label>
+      <label class="field"><span data-t="gap"></span><input type="number" id="gap" min="0" max="20" step="0.5"></label>
+      <label class="field"><span data-t="letters"></span><select id="letters"></select></label>
+      <label class="field"><span data-t="letterPlace"></span><select id="letterPlace"></select></label>
+      <label class="field"><span data-t="corner"></span><select id="corner"></select></label>
+      <label class="field"><span data-t="ink"></span><select id="ink"></select></label>
+      <label class="field"><span data-t="thick"></span><input type="number" id="thick" min="0.5" max="10" step="0.5"></label>
+      <label class="field"><span data-t="textSize"></span><input type="number" id="textSize" min="4" max="24" step="1"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="label"><span data-t="label"></span></label>
+    <label class="check"><input type="checkbox" id="backing"><span data-t="backing"></span></label>
+    <button type="button" id="match" data-t="match"></button>
+  </section>
+
+  <section>
+    <h2 data-t="saveTitle"></h2>
+    <ul id="checks"></ul>
+    <label class="field"><span data-t="dpi"></span><select id="dpi"><option>150</option><option>300</option><option>600</option></select></label>
+    <div class="row"><button type="button" id="png" class="act" data-t="png"></button><button type="button" id="tiff" data-t="tiff"></button></div>
+    <h3 data-t="captionTitle"></h3>
+    <textarea id="caption" readonly rows="6"></textarea>
+    <button type="button" id="copy" data-t="copy"></button>
+  </section>
+</aside>
+<div id="hint" hidden data-t="release"></div>
+
+<dialog id="ruler" aria-labelledby="rulerTitle">
+  <h2 id="rulerTitle" data-t="measure"></h2>
+  <p data-t="measureText"></p>
+  <div id="photo"><canvas id="photoArt"></canvas><svg id="line" aria-hidden="true"><line id="lineBack"></line><line id="lineFront"></line></svg>
+    <button type="button" class="grip" id="gripA"></button><button type="button" class="grip" id="gripB"></button></div>
+  <div class="measure">
+    <canvas id="loupe" width="180" height="180" aria-hidden="true"></canvas>
+    <form id="measureForm">
+      <label class="field"><span data-t="realLength"></span><span class="row"><input type="text" id="real" inputmode="decimal" size="8" required><select id="realUnit"><option>µm</option><option>mm</option></select></span></label>
+      <p id="measured" role="status"></p>
+      <div class="row"><button class="act" id="measureUse" data-t="measureUse"></button><button type="button" id="measureStop" data-t="cancel"></button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="scaleTitle"></h3><p data-t="scaleHelp"></p>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <label class="field"><span data-t="theme"></span><select id="theme"></select></label>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="tiff.js"></script>
+<script src="calc.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
