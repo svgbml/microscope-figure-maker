@@ -66,7 +66,7 @@ Het is een browserprogramma in JavaScript, omdat het zo zonder installatie werkt
 node --test            # tests
 node build.js          # maakt dist/Microscope-Figure-Maker.html
 node look.js           # maakt schermafbeeldingen (heeft Playwright nodig)
-node browser-test.js   # bedient het programma en meet de schaalbalk na (heeft Playwright nodig)
+node look-measure.js   # bedient het programma en meet de schaalbalk na (heeft Playwright nodig)
 ```
 
 `test-data/make.py` maakt de TIFF-bestanden voor de tests.

@@ -1,4 +1,4 @@
-// node browser-test.js    (needs Playwright, which is not part of the tool)
+// node look-measure.js    (needs Playwright, which is not part of the tool)
 // Uses the finished program as a person would and measures the scale bar in the saved files.
 const { chromium } = require('playwright');
 const assert = require('node:assert');
