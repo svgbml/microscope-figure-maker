@@ -4,6 +4,10 @@ Zet een schaalbalk op microscoopfoto's en maakt er één figuur van voor een ver
 
 *English: adds a scale bar to microscope photos and combines them into one lettered figure. Use the English button at the top right.*
 
+<!-- screenshots:start -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Microscoopfiguur" width="1200"></picture>
+<!-- screenshots:end -->
+
 ## Gebruiken
 
 1. Download `Microscope-Figure-Maker.html` bij [Releases](../../releases/latest).
