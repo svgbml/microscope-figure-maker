@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/microscope-figure-maker/program/; form-action 'none'; base-uri 'none'">
+<title>Microscoopfiguur</title>
+<link rel="icon" href="data:,">
+<style>
+/* A light table: a neutral gray bench, because a coloured surround changes how you see a picture,
+   and a white sheet between two millimetre rulers. The two stains of histology do the rest:
+   haematoxylin (violet) for what you can press, eosin (pink) for what is chosen. */
+:root { color-scheme:light dark;
+  --bench:light-dark(#d9d9d9,#2b2b2b); --plate:light-dark(#fff,#1d1d1f); --ink:light-dark(#201d2b,#ecebf0); --dim:light-dark(#5a5766,#aeabb9); --rule:light-dark(#c4c2ca,#4a4852); --wash:light-dark(#efeef2,#2c2b31);
+  --stain:light-dark(#43307f,#b9a9f2); --stain-2:light-dark(#33235f,#d1c6f8); --on-stain:light-dark(#fff,#1f1640); --eosin:light-dark(#c2256a,#ff7fb0); --warn:light-dark(#9a1750,#ff9cc2);
+  --title:"Franklin Gothic Medium","ITC Franklin Gothic","Libre Franklin","Arial Narrow",Arial,sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--bench); font:15px/1.45 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3 { font-family:var(--title); font-weight:500; margin:0; line-height:1.2 }
+h1 { font-size:1.3rem }
+h2 { font-size:1.25rem }
+h3 { font-size:1.02rem; margin-top:.5rem }
+p { margin:0; max-width:68ch; overflow-wrap:anywhere }
+a { color:var(--stain) }
+button, .file, select, input[type=text], input[type=number], textarea { font:inherit; min-height:40px; padding:.3rem .75rem; border:1px solid var(--rule); border-radius:3px; background:var(--plate); color:var(--ink) }
+button, .file, select { cursor:pointer }
+button:hover:not(:disabled) { border-color:var(--stain); background:var(--wash) }
+button:disabled, select:disabled { color:var(--dim); border-style:dashed; cursor:not-allowed }
+.act, .file { background:var(--stain); border-color:var(--stain); color:var(--on-stain) }
+.act:hover:not(:disabled), .file:hover { background:var(--stain-2) }
+.act:disabled { background:var(--wash); border-color:var(--rule) }
+:focus-visible, .file:focus-within { outline:3px solid var(--eosin); outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+.tight { gap:.25rem }
+.dim { color:var(--dim) }
+.warn { color:var(--warn); font-weight:600 }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+
+header { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; padding:.6rem 1rem; background:var(--plate); border-bottom:1px solid var(--rule) }
+#status { flex:1 1 12rem; max-width:none; color:var(--dim) }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem 1rem; background:var(--wash); border-bottom:2px solid var(--stain) }
+#update p { flex:1 1 18rem }
+
+main { min-width:0; padding:1rem; display:flex; flex-direction:column; gap:1.5rem }
+#start { display:grid; gap:1rem; padding:clamp(.5rem,3vh,2.5rem) 26px 0 }
+#start h2 { font-size:clamp(1.8rem,3.6vw,2.9rem); line-height:1.08; max-width:24ch; text-wrap:balance }
+#start p { font-size:1.08rem }
+#stage { display:grid; grid-template-columns:26px minmax(0,1fr); grid-template-rows:26px auto auto; justify-content:start; flex:1; min-height:0; align-content:start; color:var(--dim) }
+#rulerX { grid-area:1/2 } #rulerY { grid-area:2/1 }
+#rulerX, #rulerY { display:block }
+#sheet { grid-area:2/2; position:relative; justify-self:start }
+#art { display:block; background:#fff }
+#sizeNote { grid-area:3/2; padding-top:.5rem }
+#slots button { position:absolute; padding:0; min-height:0; border-radius:0; border:0; background:none }
+.slot { cursor:grab }
+.slot:active { cursor:grabbing }
+.slot[aria-pressed=true] { outline:2px solid var(--eosin); outline-offset:1px; touch-action:none }
+.slot:focus-visible { outline-width:4px }
+#slots .empty { background:#f0f0f0; color:#5a5766; display:grid; place-items:center; align-content:center }
+#slots .empty:hover { background:#e6e2f3 }
+.empty b { position:absolute; left:.6rem; top:.4rem; font:700 1.1rem Arial,Helvetica,sans-serif; color:#201d2b }
+.empty span { padding:.5rem; color:#43307f; text-decoration:underline; text-underline-offset:3px }
+
+#side { background:var(--plate); border-left:1px solid var(--rule) }
+#side section { padding:1rem; display:grid; gap:.6rem; justify-items:start }
+#side section > * { max-width:100% }
+#side section + section { border-top:8px solid var(--bench) }
+.head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem; width:100% }
+.field { display:flex; gap:.25rem .75rem; align-items:center; justify-content:space-between; width:100% }
+.field input[type=number] { width:6rem }
+.fields { display:grid; gap:.4rem; width:100% }
+.field select { max-width:11rem }
+.slide { display:grid; grid-template-columns:6.2rem minmax(0,1fr) 4rem; gap:.5rem; align-items:center; width:100%; min-height:34px }
+.slide input { width:100%; accent-color:var(--stain) }
+.slide output { text-align:right; font-variant-numeric:tabular-nums }
+.check { display:flex; gap:.5rem; align-items:center; min-height:36px; cursor:pointer }
+.check input { width:1.15rem; height:1.15rem; accent-color:var(--stain) }
+#presets { flex:1 1 9rem; min-width:0; max-width:100% }
+#checks { margin:0; padding-left:1.1rem }
+#checks.good { font-weight:400; color:var(--ink) }
+#caption { width:100%; resize:vertical; font-size:.92rem }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgba(51,35,95,.9); color:#fff; font:500 2rem var(--title); pointer-events:none }
+dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(44rem,94vw); color:var(--ink); background:var(--plate) }
+dialog::backdrop { background:rgba(20,20,20,.7) }
+dialog h3 { margin:1rem 0 .3rem }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog form { margin-top:1rem }
+#ruler { width:min(70rem,96vw); max-width:none }
+#photo { position:relative; margin:1rem auto; width:fit-content; touch-action:none }
+#photoArt { display:block }
+#line { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none }
+#lineBack { stroke:#fff; stroke-width:4 } #lineFront { stroke:#b3195a; stroke-width:2 }
+.grip { position:absolute; width:44px; height:44px; min-height:0; padding:0; margin:-22px 0 0 -22px; border-radius:50%; border:0; cursor:move;
+  background:radial-gradient(circle,transparent 7px,#fff 7px 8px,#b3195a 8px 10px,#fff 10px 11px,transparent 11px) !important }
+.measure { display:flex; flex-wrap:wrap; gap:1.25rem; align-items:center }
+.measure form { flex:1 1 18rem; margin:0; display:grid; gap:.6rem }
+.measure .field { justify-content:start }
+#loupe { border:1px solid var(--rule) }
+
+@media (min-width:900px) {
+  body { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto minmax(0,1fr); height:100dvh }
+  body.working { grid-template-columns:minmax(0,1fr) 23rem }
+  header, #update { grid-column:1/-1 }
+  main { grid-row:3; overflow:auto }
+  #side { grid-row:3; overflow:auto }
+}
+@media (max-width:899px) { main { padding:.75rem } #start { padding-inline:.25rem } #side { border-left:0; border-top:1px solid var(--rule) } button, .file, select, input[type=text], input[type=number] { min-height:44px } .slide { min-height:44px } }
+#status:empty { flex-basis:0; min-height:0 }
+@media (max-width:899px) { .empty span { padding:1.6rem .2rem 0; font-size:.8rem } #status:empty { display:none } }
+
+/* Marks on the figure */
+#tools { gap:.35rem } #tools button { padding-inline:.6rem }
+button[aria-pressed=true]:not(.slot) { background:var(--stain); border-color:var(--stain); color:var(--on-stain) }
+#toolHint:empty, #marks:empty { display:none }
+#marks { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:.35rem }
+#marks button { min-height:34px; padding:.15rem .6rem }
+.drawing .slot { cursor:crosshair; touch-action:none }
+#grips { position:absolute; inset:0; pointer-events:none }
+.grip.small { width:28px; height:28px; margin:-14px 0 0 -14px; pointer-events:auto; background:radial-gradient(circle,transparent 5px,#fff 5px 6px,#b3195a 6px 8px,#fff 8px 9px,transparent 9px) !important }
+#lens { position:absolute; z-index:1; border:2px solid #fff; outline:1px solid #b3195a; pointer-events:none }
+@media (pointer:coarse) { .grip.small { width:44px; height:44px; margin:-22px 0 0 -22px } #marks button { min-height:44px } }
+.drawing .grip.small { pointer-events:none } /* a new mark may start on an old point */
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <label class="file"><span data-t="choose"></span><input type="file" id="files" multiple accept="image/*,.tif,.tiff"></label>
+  <button type="button" id="clear" data-t="clear"></button>
+  <p id="status" role="status"></p>
+  <button type="button" id="help" data-t="help"></button>
+  <button type="button" id="lang"></button>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="stage">
+    <canvas id="rulerX" aria-hidden="true"></canvas>
+    <canvas id="rulerY" aria-hidden="true"></canvas>
+    <div id="sheet"><canvas id="art" role="img"></canvas><div id="slots"></div><div id="grips"></div><canvas id="lens" width="132" height="132" hidden aria-hidden="true"></canvas></div>
+    <p id="sizeNote"></p>
+  </div>
+</main>
+<aside id="side" hidden>
+  <section id="panelBox">
+    <div class="head"><h2 id="panelTitle"></h2>
+      <div class="row tight"><button type="button" id="before"></button><button type="button" id="after"></button><button type="button" id="remove" data-t="remove"></button></div></div>
+    <p id="panelName" class="dim"></p>
+    <label class="field" id="layerRow"><span data-t="layer"></span><input type="number" id="layer" min="1" step="1"></label>
+
+    <h3 data-t="scaleTitle"></h3>
+    <p id="scaleState"></p>
+    <div class="row">
+      <input type="text" id="scale" inputmode="decimal" size="8">
+      <select id="scaleUnit"><option value="um" data-t="umPerPx"></option><option value="px" data-t="pxPerUm"></option></select>
+    </div>
+    <div class="row"><button type="button" id="measure" data-t="measure"></button></div>
+    <div class="row">
+      <select id="presets"></select>
+      <button type="button" id="presetSave" data-t="presetSave"></button>
+      <button type="button" id="presetDelete" data-t="presetDelete"></button>
+    </div>
+    <form id="presetForm" class="row" hidden><input type="text" id="presetName" maxlength="40"><button class="act" data-t="keep"></button></form>
+    <label class="field"><span data-t="barLength"></span><input type="text" id="bar" inputmode="decimal" size="8"></label>
+
+    <h3 data-t="viewTitle"></h3>
+    <label class="slide"><span data-t="zoom"></span><input type="range" id="zoom" min="0" max="100" step="any"><output id="zoomOut"></output></label>
+    <label class="slide"><span data-t="black"></span><input type="range" id="black"><output id="blackOut"></output></label>
+    <label class="slide"><span data-t="white"></span><input type="range" id="white"><output id="whiteOut"></output></label>
+    <label class="field" id="tintRow"><span data-t="tint"></span><select id="tint"></select></label>
+    <div class="row"><button type="button" id="auto" data-t="auto"></button><button type="button" id="reset" data-t="reset"></button><button type="button" id="same" data-t="same"></button></div>
+
+    <h3 data-t="marksTitle"></h3>
+    <div class="row" id="tools">
+      <button type="button" id="mark_arrow" data-t="mark_arrow"></button><button type="button" id="mark_length" data-t="mark_length"></button><button type="button" id="mark_area" data-t="mark_area"></button><button type="button" id="mark_inset" data-t="mark_inset"></button>
+    </div>
+    <p id="toolHint" role="status"></p>
+    <ul id="marks"></ul>
+    <div id="markBox" class="fields" hidden>
+      <label class="field" id="markTextRow"><span data-t="markText"></span><input type="text" id="markText" maxlength="60"></label>
+      <label class="field" id="markFactorRow"><span data-t="markFactor"></span><input type="number" id="markFactor" min="1.5" max="20" step="0.5"></label>
+      <label class="field" id="markCornerRow"><span data-t="markCorner"></span><select id="markCorner"></select></label>
+      <label class="field"><span data-t="markColor"></span><select id="markColor"></select></label>
+      <label class="check" id="markValueRow"><input type="checkbox" id="markValue"><span id="markValueText"></span></label>
+      <button type="button" id="markRemove" data-t="markRemove"></button>
+    </div>
+    <button type="button" id="csv" data-t="csv"></button>
+  </section>
+
+  <section>
+    <h2 data-t="figureTitle"></h2>
+    <div class="fields">
+      <label class="field"><span data-t="width"></span><input type="number" id="width" min="30" max="400" step="1"></label>
+      <label class="field"><span data-t="columns"></span><input type="number" id="columns" min="1" max="8" step="1"></label>
+      <label class="field"><span data-t="aspect"></span><select id="aspect"></select></label>
+      <label class="field"><span data-t="gap"></span><input type="number" id="gap" min="0" max="20" step="0.5"></label>
+      <label class="field"><span data-t="letters"></span><select id="letters"></select></label>
+      <label class="field"><span data-t="letterPlace"></span><select id="letterPlace"></select></label>
+      <label class="field"><span data-t="corner"></span><select id="corner"></select></label>
+      <label class="field"><span data-t="ink"></span><select id="ink"></select></label>
+      <label class="field"><span data-t="thick"></span><input type="number" id="thick" min="0.5" max="10" step="0.5"></label>
+      <label class="field"><span data-t="markThick"></span><input type="number" id="markThick" min="0.5" max="6" step="0.25"></label>
+      <label class="field"><span data-t="textSize"></span><input type="number" id="textSize" min="4" max="24" step="1"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="label"><span data-t="label"></span></label>
+    <label class="check"><input type="checkbox" id="backing"><span data-t="backing"></span></label>
+    <button type="button" id="match" data-t="match"></button>
+  </section>
+
+  <section>
+    <h2 data-t="saveTitle"></h2>
+    <ul id="checks"></ul>
+    <label class="field"><span data-t="dpi"></span><select id="dpi"><option>150</option><option>300</option><option>600</option></select></label>
+    <div class="row"><button type="button" id="png" class="act" data-t="png"></button><button type="button" id="tiff" data-t="tiff"></button></div>
+    <h3 data-t="captionTitle"></h3>
+    <textarea id="caption" readonly rows="6"></textarea>
+    <button type="button" id="copy" data-t="copy"></button>
+  </section>
+</aside>
+<div id="hint" hidden data-t="release"></div>
+
+<dialog id="ruler" aria-labelledby="rulerTitle">
+  <h2 id="rulerTitle" data-t="measure"></h2>
+  <p data-t="measureText"></p>
+  <div id="photo"><canvas id="photoArt"></canvas><svg id="line" aria-hidden="true"><line id="lineBack"></line><line id="lineFront"></line></svg>
+    <button type="button" class="grip" id="gripA"></button><button type="button" class="grip" id="gripB"></button></div>
+  <div class="measure">
+    <canvas id="loupe" width="180" height="180" aria-hidden="true"></canvas>
+    <form id="measureForm">
+      <label class="field"><span data-t="realLength"></span><span class="row"><input type="text" id="real" inputmode="decimal" size="8" required><select id="realUnit"><option>µm</option><option>mm</option></select></span></label>
+      <p id="measured" role="status"></p>
+      <div class="row"><button class="act" id="measureUse" data-t="measureUse"></button><button type="button" id="measureStop" data-t="cancel"></button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="scaleTitle"></h3><p data-t="scaleHelp"></p>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <label class="field"><span data-t="theme"></span><select id="theme"></select></label>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'microscope-figure-maker',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.2.0',      // the release gets the same number, with a v in front
+  file: 'Microscope-Figure-Maker.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Reads and writes TIFF, the format most microscope software exports and browsers cannot open.
+// Follows the TIFF 6.0 specification, plus the ways ImageJ and OME store the pixel size.
+const Tiff = {
+  isTiff: (b) => b.length > 8 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 42 && b[3] === 0) || (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && b[3] === 42)),
+  isBigTiff: (b) => b.length > 8 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 43) || (b[0] === 0x4d && b[1] === 0x4d && b[3] === 43)),
+
+  // Returns { layers, scale }. A layer is one picture in the file: a page, or one sample of a page with loose channels.
+  open(buffer) {
+    const v = new DataView(buffer), bytes = new Uint8Array(buffer);
+    if (Tiff.isBigTiff(bytes)) throw new TiffError('bigtiff');
+    if (!Tiff.isTiff(bytes)) throw new TiffError('broken');
+    const le = bytes[0] === 0x49, ifds = [], seen = new Set();
+    try {
+      for (let at = v.getUint32(4, le); at && !seen.has(at) && ifds.length < 5000;) {
+        seen.add(at);
+        const n = v.getUint16(at, le), tags = {};
+        for (let i = 0; i < n; i++) {
+          const p = at + 2 + i * 12, type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le);
+          const size = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 }[type];
+          if (!size) continue;
+          const from = size * count <= 4 ? p + 8 : v.getUint32(p + 8, le);
+          if (from + size * count > buffer.byteLength) continue; // a damaged tag; a needed one is reported in read()
+          tags[v.getUint16(p, le)] = { type, count, from };
+        }
+        ifds.push(tags);
+        at = v.getUint32(at + 2 + n * 12, le);
+      }
+    } catch { if (!ifds.length) throw new TiffError('broken'); }
+    const file = { v, bytes, le };
+    const pages = ifds.filter((d) => !(Tiff.tag(file, d, 254, [0])[0] & 5)); // skip thumbnails and masks
+    if (!pages.length) throw new TiffError('broken');
+    const layers = pages.flatMap((d) => {
+      const spp = Tiff.tag(file, d, 277, [1])[0], photo = Tiff.tag(file, d, 262, [1])[0];
+      return photo <= 1 && spp > 1 && !d[338] ? Array.from({ length: spp }, (_, sample) => ({ d, sample })) : [{ d, sample: 0 }];
+    });
+    return { file, layers, scale: Tiff.scale(file, pages[0]) };
+  },
+
+  tag({ v, le }, d, id, fallback) {
+    const e = d[id];
+    if (!e) return fallback;
+    const { type, count, from } = e, out = [];
+    for (let i = 0; i < count; i++) {
+      if (type === 3) out.push(v.getUint16(from + i * 2, le));
+      else if (type === 4 || type === 13) out.push(v.getUint32(from + i * 4, le));
+      else if (type === 5) out.push(v.getUint32(from + i * 8, le) / v.getUint32(from + i * 8 + 4, le));
+      else out.push(v.getUint8(from + i));
+    }
+    return out;
+  },
+  text({ bytes }, d, id) {
+    const e = d[id];
+    if (!e) return '';
+    const raw = bytes.subarray(e.from, e.from + e.count);
+    let s;
+    try { s = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { s = new TextDecoder('windows-1252').decode(raw); }
+    return s.replace(/\0+$/, '');
+  },
+
+  // Micrometres per pixel, and where that number came from. Null if the file does not say.
+  scale(file, d) {
+    const text = Tiff.text(file, d, 270), [x] = Tiff.tag(file, d, 282, [0]), [y] = Tiff.tag(file, d, 283, [x]), unit = Tiff.tag(file, d, 296, [2])[0];
+    const same = (a, b) => Math.abs(a - b) <= 0.005 * a;
+    const ok = (um, from) => (um > 0 && Number.isFinite(um) ? { um, from } : null);
+    if (/<OME[\s>]/.test(text)) {
+      const pixels = text.match(/<(?:\w+:)?Pixels\b[^>]*>/)?.[0] ?? '';
+      const at = (k) => pixels.match(new RegExp(`\\b${k}\\s*=\\s*["']([^"']*)["']`))?.[1];
+      const size = (k) => Number(at(k)) * (Tiff.micrometres(at(k + 'Unit') ?? 'µm') ?? NaN);
+      const [sx, sy] = [size('PhysicalSizeX'), size('PhysicalSizeY')];
+      return at('PhysicalSizeX') && (at('PhysicalSizeY') === undefined || same(sx, sy)) ? ok(sx, 'ome') : null;
+    }
+    if (/^ImageJ=/.test(text)) {
+      const u = Tiff.micrometres(text.match(/^unit=(.*)$/m)?.[1] ?? '');
+      return u && x && same(x, y) ? ok(u / x, 'imagej') : null;
+    }
+    // Without a known program, the resolution is usually a printing setting such as 72 or 300 dpi.
+    // Above 2540 dpi (10 µm per pixel) it can hardly be that, so then it is offered, with the request to check it.
+    const um = unit === 3 ? 1e4 / x : unit === 2 ? 25400 / x : NaN;
+    return um < 10 && same(x, y) ? ok(um, 'resolution') : null;
+  },
+  micrometres(unit) {
+    const u = unit.trim().replace(/\\u00[bB]5/g, 'µ').replace(/&#(?:181|x0*b5|956|x0*3bc);/gi, 'µ').replace(/μ/g, 'µ').toLowerCase();
+    return { µm: 1, um: 1, micron: 1, microns: 1, micrometer: 1, micrometre: 1, nm: 1e-3, nanometer: 1e-3, mm: 1e3, millimeter: 1e3, cm: 1e4, m: 1e6, inch: 25400, in: 25400, å: 1e-4 }[u] ?? null;
+  },
+
+  // Returns { w, h, channels: 1 or 3, data, bits, float }. White is always the highest number.
+  async read({ file, layers }, index) {
+    const { d, sample } = layers[index], tag = (id, f) => Tiff.tag(file, d, id, f), { le } = file;
+    const [w] = tag(256, [0]), [h] = tag(257, [0]), bitsAll = tag(258, [1]), bits = bitsAll[0], compression = tag(259, [1])[0], photo = tag(262, [1])[0];
+    const spp = tag(277, [1])[0], planar = tag(284, [1])[0] === 2, predictor = tag(317, [1])[0], format = tag(339, [1])[0];
+    if (!w || !h) throw new TiffError('broken');
+    if (![1, 5, 8, 32773, 32946].includes(compression)) throw new TiffError('compression');
+    if (![0, 1, 2, 3].includes(photo) || (photo === 2 && spp < 3) || bitsAll.some((b) => b !== bits) || (format === 2)) throw new TiffError('kind');
+    const float = format === 3;
+    if (!(float ? bits === 32 : bits === 8 || bits === 16 || bits === 32) || (photo === 3 && bits > 16)) throw new TiffError('bits');
+    if (![1, 2].includes(predictor) || (predictor === 2 && float) || (predictor === 2 && bits === 32)) throw new TiffError('compression');
+    if (w > 16384 || h > 16384 || w * h > 2e8) throw new TiffError('large');
+
+    const tiled = !!d[322], tw = tiled ? tag(322)[0] : w, th = tiled ? tag(323)[0] : Math.min(tag(278, [h])[0], h);
+    const starts = tag(tiled ? 324 : 273), counts = tag(tiled ? 325 : 279, null);
+    if (!starts || !tw || !th) throw new TiffError('broken');
+    const across = Math.ceil(w / tw), down = Math.ceil(h / th), each = planar ? 1 : spp, B = bits / 8;
+    const channels = photo === 2 ? 3 : 1, picks = channels === 3 ? [0, 1, 2] : [sample];
+    const Type = float ? Float32Array : bits === 8 ? Uint8Array : bits === 16 ? Uint16Array : Uint32Array;
+    const data = new Type(w * h * channels);
+    for (let plane = 0; plane < (planar ? spp : 1); plane++) {
+      if (planar && !picks.includes(plane)) continue;
+      for (let k = 0; k < across * down; k++) {
+        const i = plane * across * down + k, x0 = (k % across) * tw, y0 = Math.floor(k / across) * th;
+        const rows = tiled ? th : Math.min(th, h - y0), rowBytes = tw * each * B, need = rows * rowBytes;
+        const size = counts ? counts[i] : need;
+        if (starts[i] === undefined || starts[i] + (compression === 1 ? Math.max(size, need) : 0) > file.bytes.length) throw new TiffError('broken');
+        let raw = file.bytes.subarray(starts[i], starts[i] + size);
+        if (compression === 1) raw = file.bytes.subarray(starts[i], starts[i] + need);
+        else if (compression === 5) raw = Tiff.lzw(raw, need);
+        else if (compression === 32773) raw = Tiff.packBits(raw, need);
+        else raw = await Tiff.inflate(raw, need);
+        const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        const at = float ? (p) => view.getFloat32(p, le) : bits === 8 ? (p) => raw[p] : bits === 16 ? (p) => view.getUint16(p, le) : (p) => view.getUint32(p, le);
+        const row = new Type(tw * each), mask = 2 ** bits - 1;
+        for (let y = 0; y < rows && y0 + y < h; y++) {
+          for (let n = 0; n < row.length; n++) row[n] = at(y * rowBytes + n * B);
+          if (predictor === 2) for (let n = each; n < row.length; n++) row[n] = (row[n] + row[n - each]) & mask;
+          for (let x = 0; x < tw && x0 + x < w; x++) {
+            const to = ((y0 + y) * w + x0 + x) * channels;
+            if (planar) data[to + (channels === 3 ? plane : 0)] = row[x];
+            else for (let c = 0; c < channels; c++) data[to + c] = row[x * each + picks[c]];
+          }
+        }
+      }
+    }
+    if (photo === 3) return Tiff.palette(data, w, h, tag(320, []));
+    if (photo === 0) { const top = float ? data.reduce((a, b) => Math.max(a, b), -Infinity) : 2 ** bits - 1; for (let i = 0; i < data.length; i++) data[i] = top - data[i]; }
+    return { w, h, channels, data, bits, float };
+  },
+  palette(index, w, h, map) {
+    const n = map.length / 3, data = new Uint8Array(w * h * 3);
+    if (!n) throw new TiffError('broken');
+    // Some programs store the colours as 0 to 255 instead of 0 to 65535.
+    const shift = map.some((x) => x > 255) ? 8 : 0;
+    for (let i = 0; i < index.length; i++) for (let c = 0; c < 3; c++) data[i * 3 + c] = map[index[i] + c * n] >> shift;
+    return { w, h, channels: 3, data, bits: 8, float: false };
+  },
+
+  async inflate(raw, need) {
+    const out = new Uint8Array(need);
+    let at = 0;
+    try {
+      const reader = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+      for (let r; at < need && !(r = await reader.read()).done;) { const part = r.value.subarray(0, need - at); out.set(part, at); at += part.length; }
+      reader.cancel().catch(() => {});
+    } catch { /* bytes after the picture data give an error too; only a shortage is a problem */ }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+  packBits(raw, need) {
+    const out = new Uint8Array(need);
+    let at = 0;
+    for (let i = 0; i < raw.length && at < need;) {
+      const n = (raw[i++] << 24) >> 24;
+      if (n >= 0) { out.set(raw.subarray(i, i + Math.min(n + 1, need - at)), at); i += n + 1; at += n + 1; }
+      else if (n !== -128) { out.fill(raw[i++], at, Math.min(at + 1 - n, need)); at += 1 - n; }
+    }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+  lzw(raw, need) {
+    const out = new Uint8Array(need), prefix = new Uint16Array(4097), last = new Uint8Array(4097), length = new Uint16Array(4097);
+    for (let i = 0; i < 256; i++) { last[i] = i; length[i] = 1; }
+    let at = 0, next = 258, width = 9, old = -1, bits = 0, have = 0;
+    const write = (code) => { // writes the bytes of a code and returns the first one
+      const n = length[code];
+      let c = code;
+      for (let i = n - 1; i >= 0; i--) { if (at + i < need) out[at + i] = last[c]; if (i) c = prefix[c]; }
+      at += n;
+      return last[c];
+    };
+    for (let i = 0; at < need;) {
+      while (have < width && i < raw.length) { bits = ((bits << 8) | raw[i++]) & 0xffffff; have += 8; }
+      if (have < width) break;
+      const code = (bits >> (have - width)) & ((1 << width) - 1);
+      have -= width;
+      if (code === 257) break;
+      if (code === 256) { next = 258; width = 9; old = -1; continue; }
+      if (old < 0) { if (code > 255) throw new TiffError('broken'); write(code); }
+      else {
+        if (code > next || next > 4096) throw new TiffError('broken');
+        prefix[next] = old;
+        length[next] = length[old] + 1;
+        if (code < next) last[next] = write(code);
+        else { let c = old; while (length[c] > 1) c = prefix[c]; last[next] = last[c]; write(code); }
+        next++;
+      }
+      old = code;
+      width = next >= 2047 ? 12 : next >= 1023 ? 11 : next >= 511 ? 10 : 9;
+    }
+    if (at < need) throw new TiffError('broken');
+    return out;
+  },
+
+  // An uncompressed RGB file with its resolution, from RGBA pixels.
+  write(rgba, w, h, dpi) {
+    const head = 8 + 2 + 12 * 12 + 4 + 6 + 16, size = w * h * 3, buffer = new ArrayBuffer(head + size), v = new DataView(buffer), out = new Uint8Array(buffer);
+    const extra = 8 + 2 + 12 * 12 + 4;
+    v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, 12, true);
+    [[256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, extra], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, head], [277, 3, 1, 3], [278, 4, 1, h], [279, 4, 1, size], [282, 5, 1, extra + 6], [283, 5, 1, extra + 14], [296, 3, 1, 2]]
+      .forEach(([id, type, count, value], i) => { const p = 10 + i * 12; v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true); v.setUint32(p + 8, value, true); });
+    for (let i = 0; i < 3; i++) v.setUint16(extra + i * 2, 8, true);
+    for (const p of [extra + 6, extra + 14]) { v.setUint32(p, dpi, true); v.setUint32(p + 4, 1, true); }
+    for (let i = 0, p = head; i < w * h * 4; i += 4) { out[p++] = rgba[i]; out[p++] = rgba[i + 1]; out[p++] = rgba[i + 2]; }
+    return buffer;
+  },
+};
+class TiffError extends Error { constructor(code) { super(code); this.code = code; } }
+globalThis.Tiff = Tiff;
+globalThis.TiffError = TiffError;
+</script>
+<script>
+'use strict';
+// The measuring and the layout, without a screen, so that test.js can check it.
+// The figure is laid out in millimetres, as it will be printed. A panel is a window on its picture:
+// zoom 1 shows as much as fits, cx and cy (0 to 1) are the middle of the window.
+const PT = 25.4 / 72; // one point in mm
+const Calc = {
+  PT,
+  clamp: (x, a, b) => Math.min(b, Math.max(a, x)),
+
+  // Panels per row, all the same size. head is the height above a panel for its letter, when that stands outside.
+  layout({ width, columns, gap, aspect, head = 0 }, count) {
+    const cols = Math.max(1, Math.min(columns, count || 1)), rows = Math.max(1, Math.ceil(count / cols));
+    const w = (width - gap * (cols - 1)) / cols, h = w / aspect;
+    return { width, height: rows * (h + head) + gap * (rows - 1), w, h,
+      panels: Array.from({ length: count }, (_, i) => ({ x: (i % cols) * (w + gap), y: Math.floor(i / cols) * (h + head + gap) + head, w, h })) };
+  },
+  // The part of the picture that shows in a panel, in picture pixels.
+  view(p, aspect) {
+    const full = Math.min(p.w, p.h * aspect), w = full / p.zoom, h = w / aspect;
+    return { x: Calc.clamp(p.cx * p.w - w / 2, 0, p.w - w), y: Calc.clamp(p.cy * p.h - h / 2, 0, p.h - h), w, h };
+  },
+  // How many micrometres one millimetre of the figure stands for.
+  umPerMm: (p, box) => p.um * Calc.view(p, box.w / box.h).w / box.w,
+
+  // 1, 2 or 5 times a power of ten: the longest that stays within a quarter of the panel.
+  niceBar(widthUm) {
+    const max = widthUm / 4, ten = 10 ** Math.floor(Math.log10(max) + 1e-9);
+    return Number(((max / ten >= 5 - 1e-9 ? 5 : max / ten >= 2 - 1e-9 ? 2 : 1) * ten).toPrecision(3));
+  },
+  barFor(p, box) { // { um, mm } or null without a scale; tooLong when it does not fit
+    if (!p.um) return null;
+    const per = Calc.umPerMm(p, box), um = p.bar || Calc.niceBar(per * box.w), mm = um / per;
+    return { um, mm, tooLong: mm > box.w * 0.9 };
+  },
+  unit: (um) => (um < 1 ? [um * 1000, 'nm'] : um < 1000 ? [um, 'µm'] : [um / 1000, 'mm']),
+
+  // Zoom factors that give every panel with a scale the same enlargement. Zoom 1 is the least, so the smallest field decides.
+  matchZoom(panels, aspect) {
+    const full = panels.map((p) => (p.um ? p.um * Math.min(p.w, p.h * aspect) : Infinity)), least = Math.min(...full);
+    return full.map((f) => (f === Infinity ? null : f / least));
+  },
+  // Pixels of the picture per inch of paper.
+  dpi: (p, box) => Calc.view(p, box.w / box.h).w / box.w * 25.4,
+
+  // Marks lie on the picture, in picture pixels, so they move along with crop and zoom.
+  distance: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  outlineArea(points) { // shoelace formula, for an outline that closes itself and does not cross itself
+    let s = 0;
+    points.forEach(([x, y], i) => { const [u, v] = points[(i + 1) % points.length]; s += x * v - u * y; });
+    return Math.abs(s) / 2;
+  },
+  // { px, um }: pixels and µm for a length, square pixels and µm² for an area. um is null without a scale.
+  measure(p, m) {
+    const px = m.kind === 'area' ? Calc.outlineArea(m.points) : Calc.distance(m.a, m.b);
+    return { px, um: p.um ? px * (m.kind === 'area' ? p.um ** 2 : p.um) : null };
+  },
+  areaUnit: (um2) => (um2 < 0.1 ? [um2 * 1e6, 'nm²'] : um2 < 1e5 ? [um2, 'µm²'] : [um2 / 1e6, 'mm²']),
+  // An inset enlarges a part of the picture in a corner of its own panel. src is that part, in picture pixels;
+  // x, y, w and h are the place in the panel. The factor drops when the inset would not fit.
+  inset(p, m, view, w, h, pad) {
+    const q = w / view.w, x = Math.max(0, Math.min(m.a[0], m.b[0])), y = Math.max(0, Math.min(m.a[1], m.b[1]));
+    const src = { x, y, w: Math.max(1, Math.min(p.w, Math.max(m.a[0], m.b[0])) - x), h: Math.max(1, Math.min(p.h, Math.max(m.a[1], m.b[1])) - y) };
+    const factor = Math.min(m.factor, (w - 2 * pad) / (src.w * q), (h - 2 * pad) / (src.h * q)), iw = src.w * q * factor, ih = src.h * q * factor;
+    return { src, factor, w: iw, h: ih, x: m.corner.includes('left') ? pad : w - pad - iw, y: m.corner.includes('top') ? pad : h - pad - ih };
+  },
+  // The distance from a point to a line piece.
+  toSegment([x, y], [ax, ay], [bx, by]) {
+    const dx = bx - ax, dy = by - ay, f = Calc.clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(x - ax - f * dx, y - ay - f * dy);
+  },
+
+  letter(i, style) {
+    if (style === 'none') return '';
+    let s = '';
+    for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+    return style === 'lower' ? s.toLowerCase() : s;
+  },
+
+  // Lowest and highest value in a picture, and what each value looks like between black and white.
+  range(data) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < data.length; i++) { const v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    return lo <= hi ? [lo, hi] : [0, 1];
+  },
+  tints: { gray: [1, 1, 1], green: [0, 1, 0], magenta: [1, 0, 1], cyan: [0, 1, 1], yellow: [1, 1, 0], red: [1, 0, 0], blue: [0.25, 0.4, 1] },
+  // Black and white that leave out the darkest and brightest 0.1 percent, so that one hot pixel does not decide.
+  autoRange(data, [lo, hi]) {
+    const bins = new Uint32Array(4096), k = 4095 / (hi - lo || 1), cut = data.length / 1000;
+    for (let i = 0; i < data.length; i++) bins[Math.floor((data[i] - lo) * k)]++;
+    let a = 0, b = 4095, sum = 0;
+    while (a < b && (sum += bins[a]) <= cut) a++;
+    for (sum = 0; b > a && (sum += bins[b]) <= cut;) b--;
+    return b > a ? [lo + a / k, lo + b / k] : [lo, hi];
+  },
+  // Turns raw values into RGBA; channels is 1, 3 or 4, and a fourth is skipped. The conversion is a straight line, so ratios between black and white stay true.
+  render({ data, channels, w, h }, black, white, tint = 'gray', out = new Uint8ClampedArray(w * h * 4)) {
+    const k = 255 / (white - black || 1), c = Calc.tints[tint];
+    // Whole numbers go through a table, which is several times faster.
+    const table = data instanceof Uint8Array || data instanceof Uint8ClampedArray || data instanceof Uint16Array
+      ? Uint8ClampedArray.from({ length: data.BYTES_PER_ELEMENT === 1 ? 256 : 65536 }, (_, v) => (v - black) * k) : null;
+    for (let i = 0, p = 0, n = w * h; i < n; i++, p += 4) {
+      if (channels === 1) {
+        const v = table ? table[data[i]] : Calc.clamp((data[i] - black) * k, 0, 255);
+        out[p] = v * c[0]; out[p + 1] = v * c[1]; out[p + 2] = v * c[2];
+      } else for (let j = 0; j < 3; j++) { const v = data[i * channels + j]; out[p + j] = table ? table[v] : (v - black) * k; }
+      out[p + 3] = 255;
+    }
+    return out;
+  },
+  // Ink that stands out on a background, 0 (black) to 1 (white). Halfway in contrast between black and white lies at 0.179.
+  luminance(r, g, b) { const f = (x) => ((x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); },
+  ink: (luminance) => (luminance > 0.179 ? '#000' : '#fff'),
+
+  // PNG: puts the print resolution in the file, so that Word uses the right size.
+  pngWithDpi(buffer, dpi) {
+    const old = new Uint8Array(buffer), chunk = new Uint8Array(21), v = new DataView(chunk.buffer), ppm = Math.round(dpi / 0.0254);
+    v.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); v.setUint32(8, ppm); v.setUint32(12, ppm); chunk[16] = 1;
+    v.setUint32(17, Calc.crc(chunk.subarray(4, 17)));
+    const out = new Uint8Array(old.length + 21);
+    out.set(old.subarray(0, 33)); out.set(chunk, 33); out.set(old.subarray(33), 54); // right after the header
+    return out;
+  },
+  crc(bytes) {
+    let c = 0xffffffff;
+    for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; }
+    return (c ^ 0xffffffff) >>> 0;
+  },
+};
+globalThis.Calc = Calc;
+</script>
+<script>
+'use strict';
+// Four invented pictures, drawn by the program itself. No real sample was used.
+// The last one is a stage micrometer with a line every 10 µm: the scale bar on it has to match its lines.
+globalThis.Example = {
+  random(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; },
+  make() {
+    const W = 1600, H = 1200, canvas = (draw) => {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d', { willReadFrequently: true }); draw(g); return c;
+    };
+    // An irregular closed shape with a soft outline.
+    const blob = (g, r, x, y, a, b, turn, rough) => {
+      const n = 9, pts = Array.from({ length: n }, (_, i) => { const q = i / n * 2 * Math.PI, k = 1 + (r() - 0.5) * rough, u = Math.cos(q) * a * k, v = Math.sin(q) * b * k; return [x + u * Math.cos(turn) - v * Math.sin(turn), y + u * Math.sin(turn) + v * Math.cos(turn)]; });
+      const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      g.beginPath(); g.moveTo(...mid(pts[n - 1], pts[0]));
+      pts.forEach((p, i) => g.quadraticCurveTo(...p, ...mid(p, pts[(i + 1) % n])));
+      g.closePath();
+    };
+    const grain = (g, r, k) => { const d = g.getImageData(0, 0, W, H); for (let i = 0; i < d.data.length; i += 4) { const n = (r() - 0.5) * k; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } g.putImageData(d, 0, 0); };
+    // Cheek cells: about 60 µm across with a nucleus of about 8 µm. um = µm per pixel.
+    const cheek = (seed, um, count) => canvas((g) => {
+      const r = this.random(seed), light = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 1100);
+      light.addColorStop(0, '#f4f5f1'); light.addColorStop(1, '#dfe3e2'); g.fillStyle = light; g.fillRect(0, 0, W, H);
+      const spots = [];
+      for (let i = 0; i < 4000 && spots.length < count; i++) {
+        const s = [r() * W, r() * H];
+        if (spots.every((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) > 50 / um)) spots.push(s);
+      }
+      for (const [x, y] of spots) {
+        const a = (27 + r() * 7) / um, b = a * (0.75 + r() * 0.2), turn = r() * 3;
+        blob(g, r, x, y, a, b, turn, 0.45);
+        g.fillStyle = `rgba(${120 + r() * 25},${160 + r() * 15},${205 + r() * 10},.42)`; g.fill();
+        g.lineWidth = 0.9 / um; g.strokeStyle = 'rgba(70,105,160,.55)'; g.stroke();
+        g.save(); g.clip();
+        for (let k = 0; k < 45; k++) { g.fillStyle = `rgba(60,90,150,${0.1 + r() * 0.2})`; g.beginPath(); g.arc(x + (r() - 0.5) * 2 * a, y + (r() - 0.5) * 2 * b, (0.3 + r() * 0.7) / um, 0, 7); g.fill(); }
+        g.restore();
+        const nx = x + (r() - 0.5) * a * 0.4, ny = y + (r() - 0.5) * b * 0.4;
+        blob(g, r, nx, ny, 4.6 / um, 3.8 / um, turn, 0.2); g.fillStyle = 'rgba(48,44,120,.85)'; g.fill();
+      }
+      grain(g, r, 9);
+    });
+    // Fluorescent nuclei as raw 16-bit values, as a camera on a fluorescence microscope gives them.
+    const nuclei = (seed, um) => {
+      const r = this.random(seed), g = canvas((g) => {
+        g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.filter = 'blur(3px)';
+        for (let i = 0; i < 46; i++) {
+          const x = r() * W, y = r() * H, l = 90 + r() * 140;
+          blob(g, r, x, y, (6 + r() * 2) / um, (4.5 + r() * 1.5) / um, r() * 3, 0.18);
+          g.fillStyle = `rgb(${l},${l},${l})`; g.fill();
+          for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.25})`; g.beginPath(); g.arc(x + (r() - 0.5) * 6 / um, y + (r() - 0.5) * 5 / um, 0.8 / um, 0, 7); g.fill(); }
+        }
+      }).getContext('2d').getImageData(0, 0, W, H).data;
+      const data = new Uint16Array(W * H);
+      for (let i = 0; i < data.length; i++) data[i] = 420 + g[i * 4] * 14 + r() * 160;
+      return { w: W, h: H, channels: 1, data, bits: 16, float: false };
+    };
+    const micrometer = (um) => canvas((g) => {
+      const r = this.random(5);
+      g.fillStyle = '#e9ece6'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#20242a';
+      const step = 10 / um, x0 = 60, n = Math.floor((W - 120) / step);
+      for (let i = 0; i <= n; i++) { const long = i % 10 === 0 ? 420 : i % 5 === 0 ? 300 : 200; g.fillRect(x0 + i * step - 1.5, 620 - long, 3, long); }
+      g.fillRect(x0 - 1.5, 617, n * step + 3, 3);
+      grain(g, r, 8);
+    });
+    return [
+      { name: 'wangcellen-10x.png', um: 0.65, canvas: cheek(3, 0.65, 190) },
+      { name: 'wangcellen-40x.png', um: 0.1625, canvas: cheek(12, 0.1625, 14), marks: [{ kind: 'length', a: [262, 236], b: [262, 616] }, { kind: 'arrow', a: [1330, 610], b: [1158, 722], text: true }] },
+      { name: 'kernen-20x.tif', um: 0.325, raw: nuclei(8, 0.325), tint: 'cyan', marks: [{ kind: 'inset', a: [540, 990], b: [720, 1140], factor: 3, corner: 'top_right' }] },
+      { name: 'objectmicrometer-20x.png', um: 0.325, canvas: micrometer(0.325) },
+    ];
+  },
+};
+</script>
+<script>
+'use strict';
+// Both languages need the same keys; test.js checks that.
+globalThis.TEXT = {
+  nl: {
+    app: 'Microscoopfiguur', choose: 'Beelden toevoegen', startTitle: 'Microscoopfoto’s met een schaalbalk die klopt',
+    startText: 'Sleep je foto’s in dit venster. Je krijgt één figuur op ware printmaat, met letters en een schaalbalk per paneel.',
+    example: 'Open het voorbeeld', privacy: 'Je beelden blijven op je eigen computer.',
+    drop: 'Zet hier je beelden neer', added: '{n} toegevoegd.', addedOne: '{name} is toegevoegd.', copied: 'Gekopieerd.', copyFail: 'Kopiëren lukte niet. De tekst is geselecteerd; druk op Ctrl+C.', saved: '{name} is opgeslagen.', saveFail: 'Opslaan lukte niet. Kies een lagere resolutie of een kleinere figuur.', busy: 'Bezig met openen.',
+    bad_image: '{name} kan niet worden geopend. Gebruik PNG, JPEG of TIFF.', bad_broken: '{name} is beschadigd of onvolledig.', bad_bigtiff: '{name} is een BigTIFF. Sla het beeld in ImageJ op als gewone TIFF.',
+    bad_compression: '{name} gebruikt een compressie die dit programma niet leest. Sla het beeld in ImageJ opnieuw op als TIFF.', bad_kind: '{name} heeft een kleurindeling die dit programma niet leest. Sla het op als RGB of grijs.', bad_bits: '{name} heeft een ongewone bitdiepte. Zet het om naar 8 of 16 bit.', bad_large: '{name} is te groot: hoogstens 16384 pixels per zijde en 200 miljoen in totaal.',
+    panel: 'Paneel {x}', panelPlain: 'Beeld {x}', before: 'Paneel naar voren', after: 'Paneel naar achteren', remove: 'Verwijderen', layer: 'Laag in het bestand', nameSize: '{name}, {w} × {h} pixels', layers: '{n} lagen',
+    slotLabel: '{x}. Sleep om te schuiven; pijltjestoetsen en + en − werken ook.',
+    scaleTitle: 'Schaal', umPerPx: 'µm per pixel', pxPerUm: 'pixels per µm', measure: 'Meten op de foto', presetSave: 'Schaal bewaren', presetDelete: 'Wissen', presetPick: 'Bewaarde schaal kiezen', presetName: 'Naam, bijvoorbeeld 40x', keep: 'Bewaren',
+    from_none: 'Nog geen schaal, dus geen schaalbalk.', from_ome: 'Uit het bestand (OME).', from_imagej: 'Uit het bestand (ImageJ).', from_resolution: 'Afgeleid van de resolutie in het bestand. Controleer dit.', from_typed: 'Zelf ingevuld.', from_measured: 'Gemeten: {px} pixels is {real}.', from_preset: 'Bewaarde schaal “{name}”.', from_example: 'Verzonnen voorbeeld.',
+    barLength: 'Lengte schaalbalk (µm)', barAuto: 'automatisch',
+    viewTitle: 'Beeld', zoom: 'Uitsnede', black: 'Zwart vanaf', white: 'Wit vanaf', tint: 'Kleur', auto: 'Automatisch', reset: 'Herstellen', same: 'Zwart en wit voor alle panelen',
+    tint_gray: 'Grijs', tint_green: 'Groen', tint_magenta: 'Magenta', tint_cyan: 'Cyaan', tint_yellow: 'Geel', tint_red: 'Rood', tint_blue: 'Blauw',
+    marksTitle: 'Aanwijzen en meten', mark_arrow: 'Pijl', mark_length: 'Lengte', mark_area: 'Oppervlak', mark_inset: 'Uitvergroting',
+    draw_arrow: 'Sleep in een paneel naar het punt dat je aanwijst.', draw_length: 'Sleep in een paneel van het ene uiteinde naar het andere.', draw_area: 'Sleep in een paneel in één beweging langs de rand.', draw_inset: 'Sleep in een paneel een rechthoek om het deel dat je groter wilt zien.',
+    markText: 'Tekst', markFactor: 'Vergroting (×)', markCorner: 'Hoek', markColor: 'Kleur', markRemove: 'Markering verwijderen', markThick: 'Dikte pijl en meetlijn (pt)', showValue: 'Waarde in de figuur zetten', showBar: 'Schaalbalk in de uitvergroting',
+    corner_top_right: 'Rechtsboven', corner_top_left: 'Linksboven', corner_bottom_right: 'Rechtsonder', corner_bottom_left: 'Linksonder', color_auto: 'Automatisch', color_white: 'Wit', color_black: 'Zwart', color_yellow: 'Geel', color_red: 'Rood', color_cyan: 'Cyaan',
+    grip_a: 'Beginpunt van {x}, verplaats met de pijltjestoetsen', grip_b: 'Eindpunt van {x}, verplaats met de pijltjestoetsen',
+    csv: 'Metingen opslaan (CSV)', csvName: 'metingen.csv', col_panel: 'Paneel', col_file: 'Bestand', col_layer: 'Laag', col_kind: 'Soort', col_text: 'Tekst', col_value: 'Waarde', col_unit: 'Eenheid', col_px: 'Pixels', col_scale: 'µm per pixel', exNucleus: 'kern',
+    figureTitle: 'Figuur', width: 'Breedte (mm)', columns: 'Panelen per rij', gap: 'Tussenruimte (mm)', aspect: 'Vorm', letters: 'Letters', letterPlace: 'Plaats letter', corner: 'Plaats balk', ink: 'Kleur balk en letter', thick: 'Dikte balk (pt)', textSize: 'Tekst (pt)', label: 'Lengte bij de schaalbalk zetten', backing: 'Vlak achter balk en letter', match: 'Zelfde vergroting voor alle panelen',
+    letters_upper: 'A, B, C', letters_lower: 'a, b, c', letters_none: 'Geen', letterPlace_in: 'In het beeld', letterPlace_out: 'Boven het beeld', corner_right: 'Rechtsonder', corner_left: 'Linksonder', ink_auto: 'Automatisch', ink_white: 'Wit', ink_black: 'Zwart', square: 'Vierkant',
+    saveTitle: 'Opslaan', dpi: 'Resolutie (dpi)', png: 'PNG opslaan', tiff: 'TIFF opslaan', fileName: 'figuur', captionTitle: 'Voor je bijschrift', copy: 'Tekst kopiëren',
+    size: '{w} × {h} mm', and: ' en ',
+    check_none: '{x}: geen schaal, dus geen schaalbalk.', check_resolution: '{x}: schaal afgeleid van de resolutie. Controleer die.', check_long: '{x}: de schaalbalk past niet in het paneel en is weggelaten.', check_dpi: '{x}: het beeld heeft hier {n} dpi. Maak het paneel kleiner of de uitsnede groter.', check_preset: '{x}: de bewaarde schaal hoort bij een beeld van {a} pixels breed; dit is {b}.', check_measure: '{x}: zonder schaal staan de metingen in pixels.', check_inset: '{x}: de uitvergroting heeft {n} dpi, dus pixels kunnen zichtbaar worden.', check_match: 'Panelen hebben een verschillende vergroting.', check_ok: 'Alle panelen hebben een schaal en genoeg pixels.',
+    cap_bars: 'Schaalbalk: {list}.', cap_item: '{x}, {len}', cap_all: '{len}', cap_inset: 'Uitvergroting in {x}: {n}×{bar}.', cap_insetBar: ', schaalbalk {len}', cap_detail: '{x}: {name}{layer}; {scale}; zwart–wit {a}–{b}{tint}.', cap_layer: ', laag {n}', cap_scale: '{n} µm per pixel ({from})', cap_noscale: 'geen schaal', cap_tint: '; pseudokleur {c}',
+    capFrom_ome: 'uit het bestand', capFrom_imagej: 'uit het bestand', capFrom_resolution: 'afgeleid van de resolutie', capFrom_typed: 'zelf ingevuld', capFrom_measured: 'gemeten', capFrom_preset: 'bewaarde schaal', capFrom_example: 'verzonnen',
+    measureText: 'Zet de twee punten op de uiteinden van een afstand die je kent, zoals de strepen van een objectmicrometer of de rand van het gezichtsveld. Een langere afstand geeft een nauwkeuriger schaal.', realLength: 'Werkelijke afstand', measureUse: 'Schaal gebruiken', cancel: 'Annuleren', gripA: 'Beginpunt, verplaats met de pijltjestoetsen', gripB: 'Eindpunt, verplaats met de pijltjestoetsen',
+    measured: 'De lijn is {px} pixels lang.', measuredScale: 'De lijn is {px} pixels lang, dus {um} µm per pixel. Eén pixel ernaast scheelt {err}%.',
+    scaleHelp: 'Een TIFF uit ImageJ of met OME-gegevens bevat vaak de pixelgrootte; die wordt overgenomen. Anders vul je haar in of meet je haar: maak met hetzelfde objectief en dezelfde camera-instelling een foto van een objectmicrometer, meet daarop de schaal en bewaar die met een naam. Een schaal geldt alleen voor beelden die niet zijn verkleind of vergroot.',
+    limits: ['De schaalbalk is zo goed als de schaal die je invoert. Het programma kan niet zien of die klopt.', 'Bestanden van microscoopmerken, zoals .czi, .lif en .nd2, worden niet gelezen. Exporteer ze als TIFF.', 'Zwart en wit werken lineair op het hele beeld. Vergelijk je de helderheid van panelen, gebruik dan overal dezelfde waarden.', 'Panelen worden bij het opslaan omgerekend naar 8 bit per kleur. Meet dus in het origineel.', 'Een meting is zo nauwkeurig als de schaal en als de plek waar je de punten zet. Zoom eerst in met Uitsnede.', 'Oppervlak geldt voor een omtrek die zichzelf niet kruist.', 'De indeling wordt niet bewaard als je het programma sluit.', 'Voor studie en verslagen; niet gevalideerd voor zaakonderzoek.'],
+  },
+  en: {
+    app: 'Microscope figure', choose: 'Add images', startTitle: 'Microscope photos with a scale bar that is right',
+    startText: 'Drag your photos into this window. You get one figure at its true printed size, with letters and a scale bar on each panel.',
+    example: 'Open the example', privacy: 'Your images stay on your own computer.',
+    drop: 'Drop your images here', added: '{n} added.', addedOne: '{name} is added.', copied: 'Copied.', copyFail: 'Copying failed. The text is selected; press Ctrl+C.', saved: '{name} is saved.', saveFail: 'Saving failed. Choose a lower resolution or a smaller figure.', busy: 'Opening.',
+    bad_image: '{name} cannot be opened. Use PNG, JPEG or TIFF.', bad_broken: '{name} is damaged or incomplete.', bad_bigtiff: '{name} is a BigTIFF. Save the image as a normal TIFF in ImageJ.',
+    bad_compression: '{name} uses a compression that this program does not read. Save the image again as TIFF in ImageJ.', bad_kind: '{name} has a colour layout that this program does not read. Save it as RGB or gray.', bad_bits: '{name} has an unusual bit depth. Convert it to 8 or 16 bit.', bad_large: '{name} is too large: at most 16384 pixels per side and 200 million in total.',
+    panel: 'Panel {x}', panelPlain: 'Image {x}', before: 'Move panel forward', after: 'Move panel back', remove: 'Remove', layer: 'Layer in the file', nameSize: '{name}, {w} × {h} pixels', layers: '{n} layers',
+    slotLabel: '{x}. Drag to move; arrow keys and + and − work too.',
+    scaleTitle: 'Scale', umPerPx: 'µm per pixel', pxPerUm: 'pixels per µm', measure: 'Measure on the photo', presetSave: 'Keep this scale', presetDelete: 'Delete', presetPick: 'Choose a kept scale', presetName: 'Name, for example 40x', keep: 'Keep',
+    from_none: 'No scale yet, so no scale bar.', from_ome: 'From the file (OME).', from_imagej: 'From the file (ImageJ).', from_resolution: 'Derived from the resolution in the file. Check this.', from_typed: 'Typed in.', from_measured: 'Measured: {px} pixels is {real}.', from_preset: 'Kept scale “{name}”.', from_example: 'Invented example.',
+    barLength: 'Scale bar length (µm)', barAuto: 'automatic',
+    viewTitle: 'Image', zoom: 'Crop', black: 'Black from', white: 'White from', tint: 'Colour', auto: 'Automatic', reset: 'Reset', same: 'Black and white for all panels',
+    tint_gray: 'Gray', tint_green: 'Green', tint_magenta: 'Magenta', tint_cyan: 'Cyan', tint_yellow: 'Yellow', tint_red: 'Red', tint_blue: 'Blue',
+    marksTitle: 'Point out and measure', mark_arrow: 'Arrow', mark_length: 'Length', mark_area: 'Area', mark_inset: 'Inset',
+    draw_arrow: 'In a panel, drag towards the point you want to show.', draw_length: 'In a panel, drag from one end to the other.', draw_area: 'In a panel, drag along the edge in one movement.', draw_inset: 'In a panel, drag a rectangle around the part you want to enlarge.',
+    markText: 'Text', markFactor: 'Enlargement (×)', markCorner: 'Corner', markColor: 'Colour', markRemove: 'Remove mark', markThick: 'Arrow and measuring line (pt)', showValue: 'Write the value in the figure', showBar: 'Scale bar in the inset',
+    corner_top_right: 'Top right', corner_top_left: 'Top left', corner_bottom_right: 'Bottom right', corner_bottom_left: 'Bottom left', color_auto: 'Automatic', color_white: 'White', color_black: 'Black', color_yellow: 'Yellow', color_red: 'Red', color_cyan: 'Cyan',
+    grip_a: 'Start point of {x}, move with the arrow keys', grip_b: 'End point of {x}, move with the arrow keys',
+    csv: 'Save measurements (CSV)', csvName: 'measurements.csv', col_panel: 'Panel', col_file: 'File', col_layer: 'Layer', col_kind: 'Kind', col_text: 'Text', col_value: 'Value', col_unit: 'Unit', col_px: 'Pixels', col_scale: 'µm per pixel', exNucleus: 'nucleus',
+    figureTitle: 'Figure', width: 'Width (mm)', columns: 'Panels per row', gap: 'Space between (mm)', aspect: 'Shape', letters: 'Letters', letterPlace: 'Letter position', corner: 'Bar position', ink: 'Bar and letter colour', thick: 'Bar thickness (pt)', textSize: 'Text (pt)', label: 'Write the length at the scale bar', backing: 'Box behind bar and letter', match: 'Same magnification for all panels',
+    letters_upper: 'A, B, C', letters_lower: 'a, b, c', letters_none: 'None', letterPlace_in: 'In the image', letterPlace_out: 'Above the image', corner_right: 'Bottom right', corner_left: 'Bottom left', ink_auto: 'Automatic', ink_white: 'White', ink_black: 'Black', square: 'Square',
+    saveTitle: 'Save', dpi: 'Resolution (dpi)', png: 'Save PNG', tiff: 'Save TIFF', fileName: 'figure', captionTitle: 'For your caption', copy: 'Copy text',
+    size: '{w} × {h} mm', and: ' and ',
+    check_none: '{x}: no scale, so no scale bar.', check_resolution: '{x}: scale derived from the resolution. Check it.', check_long: '{x}: the scale bar does not fit in the panel and is left out.', check_dpi: '{x}: the image has {n} dpi here. Make the panel smaller or show more of the image.', check_preset: '{x}: the kept scale belongs to an image {a} pixels wide; this one is {b}.', check_measure: '{x}: without a scale, measurements are in pixels.', check_inset: '{x}: the inset has {n} dpi, so pixels may become visible.', check_match: 'Panels have different magnifications.', check_ok: 'All panels have a scale and enough pixels.',
+    cap_bars: 'Scale bar: {list}.', cap_item: '{x}, {len}', cap_all: '{len}', cap_inset: 'Inset in {x}: {n}×{bar}.', cap_insetBar: ', scale bar {len}', cap_detail: '{x}: {name}{layer}; {scale}; black–white {a}–{b}{tint}.', cap_layer: ', layer {n}', cap_scale: '{n} µm per pixel ({from})', cap_noscale: 'no scale', cap_tint: '; pseudocolour {c}',
+    capFrom_ome: 'from the file', capFrom_imagej: 'from the file', capFrom_resolution: 'derived from the resolution', capFrom_typed: 'typed in', capFrom_measured: 'measured', capFrom_preset: 'kept scale', capFrom_example: 'invented',
+    measureText: 'Put the two points on the ends of a distance you know, such as the lines of a stage micrometer or the edge of the field of view. A longer distance gives a more accurate scale.', realLength: 'Real distance', measureUse: 'Use this scale', cancel: 'Cancel', gripA: 'Start point, move with the arrow keys', gripB: 'End point, move with the arrow keys',
+    measured: 'The line is {px} pixels long.', measuredScale: 'The line is {px} pixels long, so {um} µm per pixel. One pixel off changes it by {err}%.',
+    scaleHelp: 'A TIFF from ImageJ or with OME data often holds the pixel size, which is then used. Otherwise type it in or measure it: photograph a stage micrometer with the same objective and the same camera setting, measure the scale on it and keep it under a name. A scale only holds for images that were not made smaller or larger.',
+    limits: ['The scale bar is as good as the scale you enter. The program cannot see whether it is right.', 'Files from microscope brands, such as .czi, .lif and .nd2, are not read. Export them as TIFF.', 'Black and white work linearly on the whole image. To compare the brightness of panels, use the same values for all.', 'Saving converts panels to 8 bits per colour, so measure in the original.', 'A measurement is as accurate as the scale and the spots where you put the points. Zoom in first with Crop.', 'Area holds for an outline that does not cross itself.', 'The arrangement is not kept when you close the program.', 'For study and reports; not validated for casework.'],
+  },
+};
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, download, onFiles, seal, recall, remember and start.
+const panels = [];
+const fig = { width: 170, columns: 2, gap: 2, aspect: 4 / 3, letters: 'upper', letterPlace: 'in', corner: 'right', ink: 'auto', thick: 3, markThick: 1.5, textSize: 9, label: true, backing: false, dpi: 300, ...recall('figure', {}) };
+let chosen = 0, message = null, k = 1; // k: screen pixels per mm of the figure
+let picked = null, tool = null, sketching = false; // the chosen mark, and the kind of mark that is about to be drawn
+const small = el('canvas', { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
+const sig = (n, d = 4) => n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumSignificantDigits: d, useGrouping: false });
+const length = (um) => { const [n, u] = Calc.unit(um); return `${sig(n)}\u00a0${u}`; };
+const head = () => (fig.letters !== 'none' && fig.letterPlace === 'out' ? fig.textSize * 1.3 * Calc.PT * 1.3 : 0);
+const layout = () => Calc.layout({ ...fig, head: head() }, panels.length);
+const letterOf = (i) => Calc.letter(i, fig.letters === 'none' ? 'upper' : fig.letters);
+const areaText = (um2) => { const [n, u] = Calc.areaUnit(um2); return `${sig(n, 3)}\u00a0${u}`; };
+const valueText = (p, m) => { // what a measurement says in the figure
+  const { px, um } = Calc.measure(p, m);
+  if (um === null) return `${sig(px, 3)}\u00a0px${m.kind === 'area' ? '²' : ''}`;
+  if (m.kind === 'area') return areaText(um);
+  const [n, u] = Calc.unit(um);
+  return `${sig(n, 3)}\u00a0${u}`;
+};
+const say = (...m) => { message = m; $('status').textContent = m[0] ? t(...m) : ''; };
+
+// ---------- drawing: the same for the screen and for the saved file ----------
+function ink(p, view, box, area) { // black or white, whichever stands out on the part of the panel under area
+  if (fig.ink !== 'auto') return fig.ink === 'white' ? '#fff' : '#000';
+  const q = view.w / box.w;
+  small.drawImage(p.pic, view.x + area.x * q, view.y + area.y * q, area.w * q, area.h * q, 0, 0, 8, 8);
+  const d = small.getImageData(0, 0, 8, 8).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += Calc.luminance(d[i], d[i + 1], d[i + 2]);
+  return Calc.ink(sum / 64);
+}
+const fontOf = (size, weight = '') => `${weight} ${size}px Arial, Helvetica, "Liberation Sans", sans-serif`;
+function drawBar(g, p, view, box, bar, { size, thick, pad, corner, label, backing }) {
+  const { x, y, w, h } = box, text = length(bar.um);
+  thick = Math.max(1, Math.round(thick));
+  g.font = fontOf(size);
+  const tw = label ? g.measureText(text).width : 0, th = label ? size * 0.72 + size * 0.45 : 0;
+  const wide = Math.max(tw, bar.mm), left = Math.round(corner === 'right' ? w - pad - wide : pad), top = Math.round(h - pad - thick);
+  const s = size * 0.35, a = { x: left - s, y: top - th - s, w: wide + 2 * s, h: th + thick + 2 * s }, color = ink(p, view, box, a);
+  if (backing) { g.fillStyle = color === '#fff' ? '#000' : '#fff'; g.fillRect(x + a.x, y + a.y, a.w, a.h); }
+  g.fillStyle = color;
+  // The label is centred over the bar; the bar starts on a whole pixel and keeps its exact length.
+  g.fillRect(x + Math.round(left + (wide - bar.mm) / 2), y + top, bar.mm, thick);
+  if (label) g.fillText(text, x + left + (wide - tw) / 2, y + top - size * 0.45);
+}
+
+// ---------- marks: arrows, measurements and insets ----------
+const colors = { white: '#fff', black: '#000', yellow: '#ffe14d', red: '#e3002b', cyan: '#00e0ff' };
+const against = (c) => (c === '#000' || c === colors.red ? '#fff' : '#000'); // the thin edge that keeps a mark visible on any background
+const insetBar = (p, m, i) => { // the bar in an inset; w is the width of the inset in any unit
+  if (!p.um || !m.value) return null;
+  const um = Calc.niceBar(i.src.w * p.um);
+  return { um, mm: um / (i.src.w * p.um) * i.w };
+};
+function drawMarks(g, p, view, box, pt, pad) {
+  const { x, y, w, h } = box, q = w / view.w, at = ([u, v]) => [x + (u - view.x) * q, y + (v - view.y) * (h / view.h)];
+  const thick = Math.max(0.75, fig.markThick * pt), edge = Math.max(0.5, 0.6 * pt), size = fig.textSize * pt;
+  const colorAt = (m, pts) => { // automatic: judged by the picture under the mark
+    if (m.color !== 'auto') return colors[m.color];
+    const xs = pts.map((c) => c[0] - x), ys = pts.map((c) => c[1] - y), x0 = Math.min(...xs), y0 = Math.min(...ys);
+    return ink(p, view, box, { x: x0 - size / 2, y: y0 - size / 2, w: Math.max(...xs) - x0 + size, h: Math.max(...ys) - y0 + size });
+  };
+  const trace = (pts, close) => { g.beginPath(); pts.forEach((c, i) => (i ? g.lineTo(...c) : g.moveTo(...c))); if (close) g.closePath(); };
+  const line = (pts, color, close = false) => { g.lineCap = 'butt'; for (const [c, wide] of [[against(color), thick + 2 * edge], [color, thick]]) { g.strokeStyle = c; g.lineWidth = wide; trace(pts, close); g.stroke(); } };
+  const write = (text, cx, cy, color) => {
+    g.font = fontOf(size);
+    const tw = g.measureText(text).width;
+    cx = Calc.clamp(cx, x + tw / 2 + size * 0.3, x + w - tw / 2 - size * 0.3); // stays inside the panel
+    cy = Calc.clamp(cy, y + size * 0.7, y + h - size * 0.7);
+    g.strokeStyle = against(color); g.lineWidth = 2 * edge; g.strokeText(text, cx - tw / 2, cy + size * 0.36);
+    g.fillStyle = color; g.fillText(text, cx - tw / 2, cy + size * 0.36);
+  };
+  const half = (text, dx, dy) => { g.font = fontOf(size); return Math.abs(dx) * g.measureText(text).width / 2 + Math.abs(dy) * size * 0.4 + size * 0.45; }; // from a text's middle to clear of it
+  g.save();
+  g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.lineJoin = 'round';
+  for (const m of p.marks.filter((n) => n.kind === 'inset')) {
+    const i = Calc.inset(p, m, view, w, h, pad), color = colorAt(m, [at([i.src.x, i.src.y]), at([i.src.x + i.src.w, i.src.y + i.src.h])]);
+    const [rx, ry] = at([i.src.x, i.src.y]), bx = Math.round(x + i.x), by = Math.round(y + i.y), bw = Math.round(i.w), bh = Math.round(i.h);
+    line([[rx, ry], [rx + i.src.w * q, ry], [rx + i.src.w * q, ry + i.src.h * q], [rx, ry + i.src.h * q]], color, true);
+    line([[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]], color, true);
+    g.drawImage(p.pic, i.src.x, i.src.y, i.src.w, i.src.h, bx, by, bw, bh);
+    const bar = insetBar(p, m, { ...i, w: bw });
+    g.font = fontOf(size * 0.85);
+    if (bar) drawBar(g, p, i.src, { x: bx, y: by, w: bw, h: bh }, bar, { size: size * 0.85, thick: fig.thick * pt * 0.75, pad: pad * 0.6, corner: 'right', label: fig.label && g.measureText(length(bar.um)).width + pad * 1.2 < bw && size * 3 < bh, backing: fig.backing });
+  }
+  for (const m of p.marks) {
+    if (m.kind === 'inset') continue;
+    if (m.kind === 'area') {
+      const pts = m.points.map(at), color = colorAt(m, pts), xs = pts.map((c) => c[0]);
+      line(pts, color, true);
+      const text = [m.text, m.value ? valueText(p, m) : ''].filter(Boolean).join(' ');
+      if (text) write(text, (Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...pts.map((c) => c[1])) - size * 0.85, color);
+      continue;
+    }
+    const a = at(m.a), b = at(m.b), long = Calc.distance(a, b) || 1, dx = (b[0] - a[0]) / long, dy = (b[1] - a[1]) / long, color = colorAt(m, [a, b]);
+    if (m.kind === 'arrow') { // one shape, with its tip exactly on b
+      const head = Math.min(long, thick * 3 + 3 * pt), s = thick / 2, o = head * 0.42, p2 = (f, n) => [a[0] + dx * f - dy * n, a[1] + dy * f + dx * n];
+      trace([p2(0, s), p2(long - head * 0.85, s), p2(long - head, o), b, p2(long - head, -o), p2(long - head * 0.85, -s), p2(0, -s)], true);
+      g.lineJoin = 'miter'; g.strokeStyle = against(color); g.lineWidth = 2 * edge; g.stroke(); g.fillStyle = color; g.fill(); g.lineJoin = 'round';
+      if (m.text) { const d = half(m.text, dx, dy); write(m.text, a[0] - dx * d, a[1] - dy * d, color); }
+    } else {
+      const c = thick / 2 + 2.5 * pt, cap = ([u, v]) => [[u - dy * c, v + dx * c], [u + dy * c, v - dx * c]]; // the middle of each end line is the measured point
+      for (const pass of [0, 1]) for (const pts of [[a, b], cap(a), cap(b)]) { g.lineCap = pass ? 'butt' : 'square'; g.strokeStyle = pass ? color : against(color); g.lineWidth = pass ? thick : thick + 2 * edge; trace(pts); g.stroke(); }
+      const text = [m.text, m.value ? valueText(p, m) : ''].filter(Boolean).join(' '), up = dx > 0 || (dx === 0 && dy > 0) ? 1 : -1, nx = dy * up, ny = -dx * up, d = half(text, nx, ny) + thick / 2 + pt;
+      if (text) write(text, (a[0] + b[0]) / 2 + nx * d, (a[1] + b[1]) / 2 + ny * d, color);
+    }
+  }
+  g.restore();
+}
+function drawFigure(g, scale) {
+  const lay = layout(), mm = (x) => x * scale;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.textBaseline = 'alphabetic';
+  const pt = Calc.PT * scale;
+  panels.forEach((p, i) => {
+    const b = lay.panels[i], x = Math.round(mm(b.x)), y = Math.round(mm(b.y)), w = Math.round(mm(b.x + b.w)) - x, h = Math.round(mm(b.y + b.h)) - y;
+    const view = Calc.view(p, b.w / b.h), pad = mm(2), box = { w, h };
+    g.drawImage(p.pic, view.x, view.y, view.w, view.h, x, y, w, h);
+    drawMarks(g, p, view, { x, y, w, h }, pt, pad);
+    const back = (color, a) => { if (!fig.backing) return; g.fillStyle = color === '#fff' ? '#000' : '#fff'; g.fillRect(x + a.x, y + a.y, a.w, a.h); };
+
+    const mark = Calc.letter(i, fig.letters);
+    if (mark) {
+      const size = fig.textSize * 1.3 * pt;
+      g.font = fontOf(size, 'bold');
+      if (fig.letterPlace === 'out') { g.fillStyle = '#000'; g.fillText(mark, x, y - size * 0.35); } else {
+        const a = { x: pad - size * 0.2, y: pad - size * 0.2, w: g.measureText(mark).width + size * 0.4, h: size * 0.72 + size * 0.4 };
+        const color = ink(p, view, box, a);
+        back(color, a);
+        g.fillStyle = color;
+        g.fillText(mark, x + pad, y + pad + size * 0.72);
+      }
+    }
+    const bar = Calc.barFor(p, { w, h }); // in pixels here, so that rounding of the panel cannot shift the scale
+    if (bar && !bar.tooLong) drawBar(g, p, view, { x, y, w, h }, bar, { size: fig.textSize * pt, thick: fig.thick * pt, pad, corner: fig.corner, label: fig.label, backing: fig.backing });
+  });
+}
+function drawRulers(lay) {
+  const color = getComputedStyle($('stage')).color, dpr = devicePixelRatio || 1;
+  for (const [id, mm, across] of [['rulerX', lay.width, true], ['rulerY', lay.height, false]]) {
+    const c = $(id), long = Math.ceil(mm * k) + 1, w = across ? long : 26, h = across ? 26 : long;
+    c.width = w * dpr; c.height = h * dpr; c.style.width = `${w}px`; c.style.height = `${h}px`;
+    const g = c.getContext('2d');
+    g.scale(dpr, dpr);
+    g.fillStyle = color;
+    g.font = '11px "Segoe UI", system-ui, sans-serif';
+    const step = k * 1 >= 3 ? 1 : 5, each = k * 10 >= 26 ? 10 : 50;
+    for (let i = 0; i <= mm + 1e-6; i += step) {
+      const l = i % 10 === 0 ? 10 : i % 5 === 0 ? 7 : 4, at = Math.min(i * k, long - 1);
+      g.fillRect(across ? at : 26 - l, across ? 26 - l : at, across ? 1 : l, across ? l : 1);
+      if (i % each === 0 && i && at < long - 10) {
+        if (across) { g.textAlign = 'center'; g.fillText(i, at, 12); } else { g.save(); g.translate(12, at); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText(i, 0, 0); g.restore(); }
+      }
+    }
+  }
+}
+function draw() {
+  const n = panels.length || 3, lay = Calc.layout(panels.length ? { ...fig, head: head() } : { width: 170, columns: 3, gap: 2, aspect: 4 / 3 }, n);
+  const room = $('stage').clientWidth - 26 - 2, tall = innerWidth >= 900 ? Math.max(240, $('stage').clientHeight - 26 - 34) : Infinity;
+  k = Math.max(0.5, Math.min(room / lay.width, tall / lay.height, 7));
+  const dpr = devicePixelRatio || 1, art = $('art'), w = Math.floor(lay.width * k), h = Math.floor(lay.height * k);
+  art.width = Math.round(w * dpr); art.height = Math.round(h * dpr);
+  art.style.width = `${w}px`; art.style.height = `${h}px`;
+  if (panels.length) drawFigure(art.getContext('2d'), k * dpr);
+  drawRulers(lay);
+  $('sizeNote').textContent = panels.length ? t('size', { w: num(lay.width, 1), h: num(lay.height, 1) }) : '';
+  [...$('slots').children].forEach((s, i) => { const b = lay.panels[i]; Object.assign(s.style, { left: `${b.x * k}px`, top: `${b.y * k}px`, width: `${b.w * k}px`, height: `${b.h * k}px` }); });
+  placeGrips(lay);
+}
+let waiting = false;
+function redraw() { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; draw(); }); }
+
+// ---------- texts and fields ----------
+function scaleText(p) {
+  if (!p.um) return t('from_none');
+  return t(`from_${p.from}`, { px: num(p.note?.px ?? null, 1), real: p.note?.real, name: p.note?.name });
+}
+const insetIn = (p, m, box) => Calc.inset(p, m, Calc.view(p, box.w / box.h), box.w, box.h, 2);
+function checks() {
+  const lay = layout(), box = lay.panels[0], out = [];
+  panels.forEach((p, i) => {
+    const x = letterOf(i), add = (key, vars = {}) => out.push(t(key, { x, ...vars }));
+    if (!p.um) add('check_none');
+    else {
+      if (p.from === 'resolution') add('check_resolution');
+      if (p.from === 'preset' && p.note.width !== p.w) add('check_preset', { a: p.note.width, b: p.w });
+      if (Calc.barFor(p, box).tooLong) add('check_long');
+    }
+    if (!p.um && p.marks.some((m) => m.value && (m.kind === 'length' || m.kind === 'area'))) add('check_measure');
+    for (const m of p.marks) if (m.kind === 'inset') { const n = Calc.dpi(p, box) / insetIn(p, m, box).factor; if (n < Math.min(fig.dpi, 300) * 0.99) add('check_inset', { n: Math.round(n) }); }
+    const dpi = Calc.dpi(p, box);
+    if (dpi < Math.min(fig.dpi, 300) * 0.99) add('check_dpi', { n: Math.round(dpi) });
+  });
+  const per = panels.filter((p) => p.um).map((p) => Calc.umPerMm(p, box));
+  const good = !out.length;
+  if (per.length > 1 && Math.max(...per) / Math.min(...per) > 1.005) out.push(t('check_match'));
+  if (good) out.unshift(t('check_ok'));
+  $('checks').className = good ? 'good' : 'warn';
+  $('checks').replaceChildren(...out.map((s) => el('li', {}, s)));
+}
+function caption() {
+  const box = layout().panels[0], groups = new Map();
+  panels.forEach((p, i) => { const b = Calc.barFor(p, box); if (b && !b.tooLong) groups.set(b.um, [...(groups.get(b.um) || []), letterOf(i)]); });
+  const join = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + t('and') + a.at(-1) : a[0]);
+  const list = [...groups].map(([um, xs]) => (xs.length === panels.length ? t('cap_all', { len: length(um) }) : t('cap_item', { x: join(xs), len: length(um) }))).join('; ');
+  const insets = panels.flatMap((p, i) => p.marks.filter((m) => m.kind === 'inset').map((m) => {
+    const n = insetIn(p, m, box), bar = insetBar(p, m, n);
+    return t('cap_inset', { x: letterOf(i), n: num(n.factor, 1), bar: bar ? t('cap_insetBar', { len: length(bar.um) }) : '' });
+  }));
+  const top = [...(list ? [t('cap_bars', { list })] : []), ...insets];
+  $('caption').value = [...(top.length ? [top.join(' '), ''] : []), ...panels.map((p, i) => t('cap_detail', {
+    x: letterOf(i), name: p.name, layer: p.layers > 1 ? t('cap_layer', { n: p.layer + 1 }) : '',
+    scale: p.um ? t('cap_scale', { n: sig(p.um), from: t(`capFrom_${p.from}`) }) : t('cap_noscale'),
+    a: sig(p.black), b: sig(p.white), tint: p.tint === 'gray' ? '' : t('cap_tint', { c: t(`tint_${p.tint}`).toLowerCase() }),
+  }))].join('\n');
+}
+const zoomOf = (v) => 40 ** (v / 100), slideOf = (z) => Math.log(z) / Math.log(40) * 100;
+const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+function renderPanel() {
+  const p = panels[chosen], i = chosen;
+  $('panelTitle').textContent = t('panel', { x: letterOf(i) });
+  $('panelName').textContent = t('nameSize', { name: p.name, w: p.w, h: p.h }) + (p.layers > 1 ? `, ${t('layers', { n: p.layers })}` : '');
+  $('before').disabled = i === 0;
+  $('after').disabled = i === panels.length - 1;
+  $('layerRow').hidden = p.layers < 2;
+  $('layer').max = p.layers;
+  set('layer', p.layer + 1);
+  $('scaleState').textContent = scaleText(p);
+  $('scaleState').className = p.um && p.from !== 'resolution' ? 'dim' : 'warn';
+  set('scale', p.um ? sig($('scaleUnit').value === 'um' ? p.um : 1 / p.um, 6) : '');
+  $('bar').placeholder = t('barAuto');
+  set('bar', p.bar ? sig(p.bar) : '');
+  $('zoom').value = slideOf(p.zoom);
+  $('zoomOut').textContent = `${num(p.zoom, 1)}×`;
+  for (const id of ['black', 'white']) {
+    const [lo, hi] = p.extent;
+    Object.assign($(id), { min: lo, max: hi, step: p.whole ? 1 : (hi - lo) / 1000 });
+    $(id).value = p[id];
+    $(`${id}Out`).textContent = sig(p[id]);
+  }
+  $('tintRow').hidden = !p.gray;
+  $('tint').value = p.tint;
+  $('presetSave').disabled = !p.um;
+  const kept = recall('scales', []);
+  $('presets').replaceChildren(el('option', { value: '' }, t('presetPick')), ...kept.map((s, n) => el('option', { value: n }, `${s.name} (${sig(s.um)} µm)`)));
+  const now = p.from === 'preset' ? kept.findIndex((s) => s.name === p.note.name) : -1;
+  $('presets').value = now < 0 ? '' : now;
+  $('presets').disabled = !kept.length;
+  $('presetDelete').hidden = now < 0;
+  renderMarks();
+}
+const markName = (p, m) => [t(`mark_${m.kind}`), m.kind === 'inset' ? `${num(insetIn(p, m, layout().panels[0]).factor, 1)}×` : m.kind === 'arrow' ? '' : valueText(p, m), m.text].filter(Boolean).join(' ');
+function renderMarks() {
+  const p = panels[chosen];
+  if (!p.marks.includes(picked)) picked = null;
+  for (const kind of kinds) $(`mark_${kind}`).setAttribute('aria-pressed', tool === kind);
+  $('toolHint').textContent = tool ? t(`draw_${tool}`) : '';
+  $('marks').replaceChildren(...p.marks.map((m) => { const b = el('button', { type: 'button', onclick: () => { pick(m === picked ? null : m); $('marks').children[p.marks.indexOf(m)]?.firstChild.focus(); } }, markName(p, m)); b.setAttribute('aria-pressed', m === picked); return el('li', {}, b); }));
+  $('csv').hidden = !panels.some((o) => o.marks.some((m) => m.points || m.kind === 'length'));
+  $('markBox').hidden = !picked;
+  if (!picked) return;
+  const inset = picked.kind === 'inset';
+  $('markTextRow').hidden = inset;
+  $('markFactorRow').hidden = $('markCornerRow').hidden = !inset;
+  $('markValueRow').hidden = picked.kind === 'arrow';
+  $('markValueText').textContent = t(inset ? 'showBar' : 'showValue');
+  set('markText', picked.text);
+  if (inset) { set('markFactor', picked.factor); $('markCorner').value = picked.corner; }
+  $('markColor').value = picked.color;
+  $('markValue').checked = picked.value;
+}
+function fields() { // everything except the drawing
+  if (!panels.length) return;
+  renderPanel();
+  checks();
+  caption();
+  [...$('slots').children].forEach((s, i) => { s.setAttribute('aria-pressed', i === chosen); s.setAttribute('aria-label', t('slotLabel', { x: t('panel', { x: letterOf(i) }) })); });
+}
+const change = () => { fields(); redraw(); };
+const options = (id, keys, name = (x) => t(`${id}_${x}`)) => { $(id).replaceChildren(...keys.map((x) => el('option', { value: x }, name(x)))); $(id).value = fig[id]; };
+
+function render() { // called at the start, after a change of language and when panels come, go or move
+  const any = panels.length > 0;
+  document.body.classList.toggle('working', any);
+  $('start').hidden = any;
+  $('side').hidden = !any;
+  $('clear').disabled = !any;
+  chosen = Calc.clamp(chosen, 0, Math.max(0, panels.length - 1));
+  if (message) $('status').textContent = message[0] ? t(...message) : '';
+  for (const [id, sign] of [['before', '←'], ['after', '→']]) { $(id).textContent = sign; $(id).title = t(id); $(id).setAttribute('aria-label', t(id)); }
+  for (const id of ['gripA', 'gripB']) $(id).setAttribute('aria-label', t(id));
+  $('scale').setAttribute('aria-label', t('scaleTitle'));
+  $('scaleUnit').setAttribute('aria-label', t('scaleTitle'));
+  $('presets').setAttribute('aria-label', t('presetPick'));
+  $('presetName').placeholder = t('presetName');
+  $('presetName').setAttribute('aria-label', t('presetName'));
+  $('caption').setAttribute('aria-label', t('captionTitle'));
+  $('markCorner').replaceChildren(...corners.map((x) => el('option', { value: x }, t(`corner_${x}`))));
+  $('markColor').replaceChildren(...['auto', ...Object.keys(colors)].map((x) => el('option', { value: x }, t(`color_${x}`))));
+  options('letters', ['upper', 'lower', 'none']);
+  options('letterPlace', ['in', 'out']);
+  options('corner', ['right', 'left']);
+  options('ink', ['auto', 'white', 'black']);
+  $('aspect').replaceChildren(...[[1, t('square')], [4 / 3, '4:3'], [3 / 2, '3:2'], [16 / 9, '16:9'], [3 / 4, '3:4']].map(([v, s]) => el('option', { value: v }, s)));
+  $('aspect').value = fig.aspect;
+  $('tint').replaceChildren(...Object.keys(Calc.tints).map((x) => el('option', { value: x }, t(`tint_${x}`))));
+  for (const id of ['width', 'columns', 'gap', 'thick', 'markThick', 'textSize', 'dpi']) $(id).value = fig[id];
+  for (const id of ['label', 'backing']) $(id).checked = fig[id];
+  $('art').setAttribute('aria-label', any ? t('figureTitle') : t('drop'));
+  $('slots').replaceChildren(...(any ? panels.map((_, i) => slot(i)) : [0, 1, 2].map((i) => {
+    const s = el('button', { type: 'button', className: 'empty', onclick: () => $('files').click() }, el('b', {}, letterOf(i)));
+    if (i === 1) s.append(el('span', {}, t('drop'))); else { s.tabIndex = -1; s.setAttribute('aria-hidden', 'true'); }
+    return s;
+  })));
+  fields();
+  draw();
+}
+
+// ---------- panels ----------
+function show(p) { // the picture with its black, white and colour
+  const plain = p.base && p.black === 0 && p.white === 255 && p.tint === 'gray';
+  if (plain) { p.pic = p.base; return; }
+  if (!p.raw) p.raw = { w: p.w, h: p.h, channels: 4, data: p.base.getContext('2d').getImageData(0, 0, p.w, p.h).data };
+  p.made ??= el('canvas', { width: p.w, height: p.h });
+  p.image ??= new ImageData(p.w, p.h);
+  Calc.render(p.raw, p.black, p.white, p.tint, p.image.data);
+  p.made.getContext('2d').putImageData(p.image, 0, 0);
+  p.pic = p.made;
+}
+function panel(name, { base = null, raw = null, um = null, from = null, tint = 'gray', layers = 1, file = null }) {
+  const w = base ? base.width : raw.w, h = base ? base.height : raw.h;
+  const p = { name, base, raw, w, h, um, from, note: null, bar: null, zoom: 1, cx: 0.5, cy: 0.5, tint, layers, layer: 0, file, marks: [] };
+  setRaw(p);
+  return p;
+}
+function setRaw(p) {
+  const wide = p.raw && p.raw.bits !== 8;
+  p.whole = !p.raw?.float;
+  p.gray = !!p.raw && p.raw.channels === 1;
+  p.extent = wide ? Calc.range(p.raw.data) : [0, 255];
+  if (p.extent[0] === p.extent[1]) p.extent[1]++;
+  [p.black, p.white] = p.extent;
+  show(p);
+}
+async function load(name, blob) {
+  const bytes = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  if (Tiff.isBigTiff(bytes)) throw new TiffError('bigtiff');
+  if (Tiff.isTiff(bytes)) {
+    const file = Tiff.open(await blob.arrayBuffer()), raw = await Tiff.read(file, 0);
+    return panel(name, { raw, um: file.scale?.um, from: file.scale?.from, layers: file.layers.length, file });
+  }
+  let bitmap;
+  try { bitmap = await createImageBitmap(blob); } catch { throw new TiffError('image'); }
+  const { width: w, height: h } = bitmap;
+  if (w > 16384 || h > 16384 || w * h > 2e8) throw new TiffError('large');
+  const base = el('canvas', { width: w, height: h }), g = base.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  // A gray picture can get a colour, so find out whether it is one.
+  const d = g.getImageData(0, 0, w, h).data;
+  let gray = true;
+  for (let i = 0; i < d.length && gray; i += 4) gray = d[i] === d[i + 1] && d[i] === d[i + 2];
+  let raw = null;
+  if (gray) { raw = { w, h, channels: 1, bits: 8, data: new Uint8Array(w * h) }; for (let i = 0; i < raw.data.length; i++) raw.data[i] = d[i * 4]; }
+  return panel(name, { base, raw });
+}
+async function add(files) {
+  say('busy');
+  const bad = [], before = panels.length;
+  for (const f of files) {
+    try { panels.push(await load(f.name, f)); } catch (e) { bad.push([`bad_${e.code in badCodes ? e.code : 'broken'}`, { name: f.name }]); }
+  }
+  const n = panels.length - before;
+  if (n) chosen = before;
+  render();
+  if (bad.length) { message = null; $('status').textContent = bad.map((b) => t(...b)).join(' '); } else say(...(n === 1 ? ['addedOne', { name: files[0].name }] : ['added', { n }]));
+}
+const badCodes = { image: 1, broken: 1, bigtiff: 1, compression: 1, kind: 1, bits: 1, large: 1 };
+
+function slot(i) { // the panel on the sheet: click to choose, drag to move the picture under its frame
+  const s = el('button', { type: 'button', className: 'slot' }), p = panels[i];
+  const move = (dx, dy) => { const v = Calc.view(p, fig.aspect); p.cx = Calc.clamp((v.x + v.w / 2 + dx) / p.w, v.w / 2 / p.w, 1 - v.w / 2 / p.w); p.cy = Calc.clamp((v.y + v.h / 2 + dy) / p.h, v.h / 2 / p.h, 1 - v.h / 2 / p.h); redraw(); };
+  s.onclick = () => { if (chosen !== i) { chosen = i; change(); } };
+  s.onpointerdown = (e) => {
+    if (e.button || (e.pointerType === 'touch' && chosen !== i && !tool)) return;
+    if (chosen !== i) { chosen = i; change(); }
+    s.setPointerCapture(e.pointerId);
+    if (tool) return drawMark(s, p, e);
+    const hit = markAt(p, s, e);
+    if (hit !== picked) pick(hit);
+    if (hit) return dragMark(s, p, hit, e);
+    let [x, y] = [e.clientX, e.clientY];
+    s.onpointermove = (m) => { const q = Calc.view(p, fig.aspect).w / s.clientWidth; move((x - m.clientX) * q, (y - m.clientY) * q); [x, y] = [m.clientX, m.clientY]; };
+    s.onpointerup = s.onpointercancel = () => { s.onpointermove = null; };
+  };
+  s.addEventListener('wheel', (e) => { if (chosen !== i) return; e.preventDefault(); zoomTo(p, p.zoom * 1.0015 ** -e.deltaY); }, { passive: false });
+  s.onkeydown = (e) => {
+    if (e.key === 'Delete' && picked && chosen === i) { removeMark(); return; }
+    const step = Calc.view(p, fig.aspect).w * (e.shiftKey ? 0.1 : 0.02), by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (by) { e.preventDefault(); move(...by); } else if ('+=-'.includes(e.key)) zoomTo(p, p.zoom * (e.key === '-' ? 1 / 1.1 : 1.1));
+  };
+  return s;
+}
+function zoomTo(p, z) { p.zoom = Calc.clamp(z, 1, 40); change(); }
+const swap = (a, b) => { [panels[a], panels[b]] = [panels[b], panels[a]]; chosen = b; render(); };
+const setScale = (p, um, from, note = null) => { Object.assign(p, um > 0 ? { um, from, note } : { um: null, from: null, note: null }); change(); };
+
+$('before').onclick = () => swap(chosen, chosen - 1);
+$('after').onclick = () => swap(chosen, chosen + 1);
+$('remove').onclick = () => { panels.splice(chosen, 1); say(''); render(); };
+$('layer').onchange = async () => {
+  const p = panels[chosen], n = Calc.clamp(Math.round($('layer').value) || 1, 1, p.layers) - 1;
+  try {
+    const raw = await Tiff.read(p.file, n);
+    if (raw.w !== p.w || raw.h !== p.h) p.made = p.image = null;
+    Object.assign(p, { raw, w: raw.w, h: raw.h, layer: n });
+    if (raw.channels !== 1) p.tint = 'gray';
+    setRaw(p);
+  } catch (e) { say(`bad_${e.code in badCodes ? e.code : 'broken'}`, { name: p.name }); }
+  $('layer').value = p.layer + 1;
+  change();
+};
+$('scale').onchange = () => { const v = Kit.number($('scale').value), p = panels[chosen]; $('scale').blur(); setScale(p, v > 0 ? ($('scaleUnit').value === 'um' ? v : 1 / v) : null, 'typed'); };
+$('scaleUnit').onchange = () => fields();
+$('bar').onchange = () => { const v = Kit.number($('bar').value); panels[chosen].bar = v > 0 ? v : null; $('bar').blur(); change(); };
+$('presets').onchange = () => { const s = recall('scales', [])[$('presets').value]; if (s) setScale(panels[chosen], s.um, 'preset', { name: s.name, width: s.width }); };
+$('presetSave').onclick = () => { $('presetForm').hidden = !$('presetForm').hidden; if (!$('presetForm').hidden) $('presetName').focus(); };
+$('presetForm').onsubmit = (e) => {
+  e.preventDefault();
+  const p = panels[chosen], name = $('presetName').value.trim();
+  if (!name || !p.um) return;
+  remember('scales', [...recall('scales', []).filter((s) => s.name !== name), { name, um: p.um, width: p.w }].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })));
+  $('presetForm').hidden = true;
+  $('presetName').value = '';
+  setScale(p, p.um, 'preset', { name, width: p.w });
+};
+$('presetDelete').onclick = () => { const p = panels[chosen], { name } = p.note; remember('scales', recall('scales', []).filter((s) => s.name !== name)); fields(); };
+
+$('zoom').oninput = () => zoomTo(panels[chosen], zoomOf($('zoom').value));
+let toning = false;
+const tone = () => { if (toning) return; toning = true; requestAnimationFrame(() => { toning = false; show(panels[chosen]); change(); }); };
+$('black').oninput = () => { const p = panels[chosen], gap = p.whole ? 1 : (p.extent[1] - p.extent[0]) / 1000; p.black = Math.min(Number($('black').value), p.extent[1] - gap); p.white = Math.max(p.white, p.black + gap); tone(); };
+$('white').oninput = () => { const p = panels[chosen], gap = p.whole ? 1 : (p.extent[1] - p.extent[0]) / 1000; p.white = Math.max(Number($('white').value), p.extent[0] + gap); p.black = Math.min(p.black, p.white - gap); tone(); };
+$('tint').onchange = () => { panels[chosen].tint = $('tint').value; tone(); };
+$('auto').onclick = () => {
+  const p = panels[chosen];
+  let data = p.raw?.data;
+  if (!data || p.raw.channels === 4) { const d = p.base.getContext('2d').getImageData(0, 0, p.w, p.h).data; data = d.filter((_, i) => i % 4 !== 3); }
+  [p.black, p.white] = Calc.autoRange(data, p.extent).map((v) => (p.whole ? Math.round(v) : v));
+  if (p.white <= p.black) [p.black, p.white] = p.extent;
+  tone();
+};
+$('reset').onclick = () => { const p = panels[chosen]; Object.assign(p, { black: p.extent[0], white: p.extent[1], tint: 'gray', zoom: 1, cx: 0.5, cy: 0.5 }); tone(); };
+$('same').onclick = () => {
+  const from = panels[chosen], wide = from.extent[0] !== 0 || from.extent[1] !== 255;
+  for (const p of panels) {
+    const same = p.whole === from.whole && (p.raw?.bits ?? 8) === (from.raw?.bits ?? 8);
+    if (p === from || !same) continue;
+    if (wide) p.extent = [Math.min(p.extent[0], from.black), Math.max(p.extent[1], from.white)];
+    [p.black, p.white] = [from.black, from.white];
+    show(p);
+  }
+  change();
+};
+
+for (const id of ['width', 'columns', 'gap', 'thick', 'markThick', 'textSize']) $(id).onchange = () => { const e = $(id), v = Number(e.value); fig[id] = Calc.clamp(e.value === '' || Number.isNaN(v) ? fig[id] : id === 'columns' ? Math.round(v) : v, Number(e.min), Number(e.max)); e.value = fig[id]; settle(); };
+for (const id of ['aspect', 'dpi']) $(id).onchange = () => { fig[id] = Number($(id).value); settle(); };
+for (const id of ['letters', 'letterPlace', 'corner', 'ink']) $(id).onchange = () => { fig[id] = $(id).value; settle(); };
+for (const id of ['label', 'backing']) $(id).onchange = () => { fig[id] = $(id).checked; settle(); };
+function settle() { remember('figure', fig); change(); }
+$('match').onclick = () => { Calc.matchZoom(panels, fig.aspect).forEach((z, i) => { if (z) panels[i].zoom = Calc.clamp(z, 1, 40); }); change(); };
+
+// ---------- drawing and moving marks ----------
+const kinds = ['arrow', 'length', 'area', 'inset'], corners = ['top_right', 'top_left', 'bottom_right', 'bottom_left'];
+const pick = (m) => { picked = m; change(); };
+const inside = (p, [x, y]) => [Calc.clamp(x, 0, p.w), Calc.clamp(y, 0, p.h)];
+const spot = (p, s, e) => { const r = s.getBoundingClientRect(), v = Calc.view(p, fig.aspect); return inside(p, [v.x + (e.clientX - r.left) / r.width * v.w, v.y + (e.clientY - r.top) / r.height * v.h]); };
+function newMark(kind, more) {
+  const m = { kind, text: '', color: 'auto', value: true, ...more };
+  if (kind === 'inset') m.factor ??= 3;
+  return m;
+}
+function freeCorner(p) { // not on the letter, the scale bar or another inset, as long as there is room
+  const used = p.marks.filter((m) => m.kind === 'inset').map((m) => m.corner), bar = `bottom_${fig.corner}`;
+  return corners.find((c) => c !== bar && c !== 'top_left' && !used.includes(c)) ?? corners.find((c) => !used.includes(c)) ?? corners[0];
+}
+function setTool(kind) { tool = kind; document.body.classList.toggle('drawing', !!tool); if (panels.length) fields(); }
+function drawMark(s, p, e) {
+  const kind = tool, a = spot(p, s, e), m = newMark(kind, kind === 'area' ? { points: [a] } : { a, b: a }), from = [e.clientX, e.clientY];
+  if (kind === 'inset') m.corner = freeCorner(p);
+  let last = from, far = 0;
+  p.marks.push(m);
+  picked = null;
+  sketching = true;
+  s.onpointermove = (n) => {
+    const now = [n.clientX, n.clientY], b = spot(p, s, n);
+    far = Math.max(far, Calc.distance(from, now));
+    if (kind !== 'area') m.b = b; else if (Calc.distance(last, now) >= 1.5) { m.points.push(b); last = now; }
+    if (kind === 'length') lens(p, b, n);
+    redraw();
+  };
+  s.onpointerup = s.onpointercancel = (n) => {
+    s.onpointermove = s.onpointerup = s.onpointercancel = null;
+    $('lens').hidden = true;
+    sketching = false;
+    const flat = kind === 'inset' && Math.min(Math.abs(m.a[0] - m.b[0]), Math.abs(m.a[1] - m.b[1])) < 4;
+    if (n.type === 'pointercancel' || far < 5 || flat || (kind === 'area' && m.points.length < 3)) { p.marks.pop(); return change(); } // a click: the tool stays ready
+    setTool(null);
+    pick(m);
+  };
+}
+const shift = (m, dx, dy) => { for (const key of ['a', 'b']) if (m[key]) m[key] = [m[key][0] + dx, m[key][1] + dy]; if (m.points) m.points = m.points.map(([x, y]) => [x + dx, y + dy]); };
+function dragMark(s, p, m, e) {
+  let at = spot(p, s, e);
+  s.onpointermove = (n) => {
+    const now = spot(p, s, n), all = m.points ?? [m.a, m.b], xs = all.map((c) => c[0]), ys = all.map((c) => c[1]);
+    shift(m, Calc.clamp(now[0] - at[0], -Math.min(...xs), p.w - Math.max(...xs)), Calc.clamp(now[1] - at[1], -Math.min(...ys), p.h - Math.max(...ys)));
+    at = now;
+    redraw();
+  };
+  s.onpointerup = s.onpointercancel = () => { s.onpointermove = null; };
+}
+function markAt(p, s, e) { // the mark under the pointer, the newest first
+  const at = spot(p, s, e), v = Calc.view(p, fig.aspect), near = 7 * v.w / s.clientWidth, r = s.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  return [...p.marks].reverse().find((m) => {
+    const c = m.points ?? (m.kind === 'inset' ? [m.a, [m.b[0], m.a[1]], m.b, [m.a[0], m.b[1]]] : [m.a, m.b]);
+    if (c.some((q, i) => (i || c.length > 2) && Calc.toSegment(at, c.at(i - 1), q) < near)) return true;
+    if (m.kind !== 'inset') return false;
+    const i = Calc.inset(p, m, v, r.width, r.height, 2 * k);
+    return x >= i.x && x <= i.x + i.w && y >= i.y && y <= i.y + i.h;
+  }) ?? null;
+}
+function removeMark() { const p = panels[chosen]; p.marks = p.marks.filter((m) => m !== picked); picked = null; change(); }
+
+// Two round points on the chosen mark, for the mouse and the keyboard.
+function placeGrips(lay) {
+  const p = panels[chosen], box = lay.panels[chosen], show = p && picked && !picked.points && p.marks.includes(picked);
+  if (!show) { $('grips').replaceChildren(); if (!sketching) $('lens').hidden = true; return; }
+  if (!$('grips').children.length) $('grips').append(...['a', 'b'].map(makeGrip));
+  const v = Calc.view(p, fig.aspect);
+  [...$('grips').children].forEach((g, i) => {
+    const key = 'ab'[i], [x, y] = [(picked[key][0] - v.x) / v.w, (picked[key][1] - v.y) / v.h];
+    g.hidden = x < 0 || y < 0 || x > 1 || y > 1;
+    g.setAttribute('aria-label', t(`grip_${key}`, { x: markName(p, picked) }));
+    Object.assign(g.style, { left: `${(box.x + x * box.w) * k}px`, top: `${(box.y + y * box.h) * k}px` });
+  });
+}
+function makeGrip(key) {
+  const g = el('button', { type: 'button', className: 'grip small' }), slotNow = () => $('slots').children[chosen];
+  const go = (at, e) => { const p = panels[chosen]; picked[key] = inside(p, at); if (picked.kind !== 'inset') lens(p, picked[key], e); change(); };
+  g.onpointerdown = (e) => {
+    g.setPointerCapture(e.pointerId);
+    const s = spot(panels[chosen], slotNow(), e), off = [picked[key][0] - s[0], picked[key][1] - s[1]];
+    g.onpointermove = (n) => { const q = spot(panels[chosen], slotNow(), n); go([q[0] + off[0], q[1] + off[1]], n); };
+    g.onpointerup = g.onpointercancel = () => { g.onpointermove = null; $('lens').hidden = true; };
+  };
+  g.onkeydown = (e) => {
+    if (e.key === 'Delete') { removeMark(); slotNow().focus(); return; }
+    const d = e.shiftKey ? 10 : 1, by = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key]; // whole picture pixels
+    if (!by) return;
+    e.preventDefault();
+    const r = g.getBoundingClientRect();
+    go([picked[key][0] + by[0], picked[key][1] + by[1]], { clientX: r.left + 14, clientY: r.top + 14 });
+  };
+  g.onblur = () => { $('lens').hidden = true; };
+  return g;
+}
+function lens(p, at, e) { // the pixels around a point, next to the pointer
+  const c = $('lens'), r = $('sheet').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  c.hidden = false;
+  Object.assign(c.style, { left: `${x + 28 + 132 > r.width ? x - 160 : x + 28}px`, top: `${y - 160 < 0 ? y + 28 : y - 160}px` });
+  magnify(c, p, at);
+}
+function magnify(c, p, [x, y]) {
+  const g = c.getContext('2d'), n = 22, size = c.width, m = size / 2;
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#808080'; g.fillRect(0, 0, size, size);
+  g.drawImage(p.pic, x - n / 2, y - n / 2, n, n, 0, 0, size, size);
+  for (const [color, w] of [['#fff', 3], ['#b3195a', 1]]) { g.strokeStyle = color; g.lineWidth = w; g.beginPath(); g.moveTo(m, 0); g.lineTo(m, size); g.moveTo(0, m); g.lineTo(size, m); g.stroke(); }
+}
+
+for (const kind of kinds) $(`mark_${kind}`).onclick = (e) => {
+  if (e.detail || kind === 'area' || tool === kind) return setTool(tool === kind ? null : kind);
+  const p = panels[chosen], v = Calc.view(p, fig.aspect), at = (x, y) => [v.x + v.w * x, v.y + v.h * y]; // with the keyboard: one in the middle, to move with the points
+  const m = newMark(kind, { a: at(0.4, 0.4), b: at(0.6, 0.6), corner: freeCorner(p) });
+  p.marks.push(m);
+  setTool(null);
+  picked = m;
+  fields();
+  draw();
+  $('grips').firstChild.focus();
+};
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && (tool || picked) && !document.querySelector('dialog[open]')) { setTool(null); if (panels.length) pick(null); } });
+$('markText').oninput = () => { picked.text = $('markText').value.trim(); change(); };
+$('markFactor').onchange = () => { const e = $('markFactor'); picked.factor = Calc.clamp(Number(e.value) || picked.factor, Number(e.min), Number(e.max)); e.value = picked.factor; change(); };
+$('markCorner').onchange = () => { picked.corner = $('markCorner').value; change(); };
+$('markColor').onchange = () => { picked.color = $('markColor').value; change(); };
+$('markValue').onchange = () => { picked.value = $('markValue').checked; change(); };
+$('markRemove').onclick = () => { removeMark(); $('mark_arrow').focus(); };
+$('csv').onclick = () => {
+  const rows = panels.flatMap((p, i) => p.marks.filter((m) => m.points || m.kind === 'length').map((m) => {
+    const { px, um } = Calc.measure(p, m), two = m.points ? '²' : '', round = (n) => Number(n.toPrecision(6));
+    return [letterOf(i), p.name, p.layer + 1, t(`mark_${m.kind}`), m.text, round(um ?? px), `${um === null ? 'px' : 'µm'}${two}`, round(px), p.um ? round(p.um) : null];
+  }));
+  download(t('csvName'), Kit.toCsv([['panel', 'file', 'layer', 'kind', 'text', 'value', 'unit', 'px', 'scale'].map((c) => t(`col_${c}`)), ...rows], lang));
+  say('saved', { name: t('csvName') });
+};
+
+// ---------- measuring a known distance ----------
+const line = { a: [0, 0], b: [0, 0], active: 'a' };
+function drawLine() {
+  const p = panels[chosen], c = $('photoArt'), q = c.clientWidth / p.w;
+  for (const [id, key] of [['gripA', 'a'], ['gripB', 'b']]) Object.assign($(id).style, { left: `${(line[key][0] + 0.5) * q}px`, top: `${(line[key][1] + 0.5) * q}px` });
+  for (const id of ['lineBack', 'lineFront']) for (const [n, v] of [['x1', line.a[0]], ['y1', line.a[1]], ['x2', line.b[0]], ['y2', line.b[1]]]) $(id).setAttribute(n, (v + 0.5) * q);
+  magnify($('loupe'), p, line[line.active].map((v) => v + 0.5));
+  const px = Math.hypot(line.a[0] - line.b[0], line.a[1] - line.b[1]), real = Kit.number($('real').value), um = real > 0 && px ? real * ($('realUnit').value === 'mm' ? 1000 : 1) / px : null;
+  $('measured').textContent = um ? t('measuredScale', { px: num(px, 1), um: sig(um), err: num(100 / px, 2) }) : t('measured', { px: num(px, 1) });
+  $('measureUse').disabled = !um;
+  return { px, um };
+}
+$('measure').onclick = () => {
+  const p = panels[chosen], c = $('photoArt');
+  $('ruler').showModal();
+  const q = Math.min(1, ($('photo').parentElement.clientWidth - 48) / p.w, Math.max(200, innerHeight - 420) / p.h), dpr = devicePixelRatio || 1;
+  c.style.width = `${p.w * q}px`; c.style.height = `${p.h * q}px`;
+  c.width = p.w * q * dpr; c.height = p.h * q * dpr;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(p.pic, 0, 0, c.width, c.height);
+  Object.assign(line, { a: [Math.round(p.w * 0.25), Math.round(p.h / 2)], b: [Math.round(p.w * 0.75), Math.round(p.h / 2)], active: 'a' });
+  $('real').value = '';
+  drawLine();
+};
+for (const [id, key] of [['gripA', 'a'], ['gripB', 'b']]) {
+  const go = (x, y) => { const p = panels[chosen]; line[key] = [Calc.clamp(x, 0, p.w - 1), Calc.clamp(y, 0, p.h - 1)]; line.active = key; drawLine(); };
+  $(id).onfocus = () => { line.active = key; drawLine(); };
+  $(id).onpointerdown = (e) => {
+    $(id).setPointerCapture(e.pointerId);
+    const from = [e.clientX, e.clientY], at = [...line[key]];
+    $(id).onpointermove = (m) => { const q = panels[chosen].w / $('photoArt').clientWidth; go(Math.round(at[0] + (m.clientX - from[0]) * q), Math.round(at[1] + (m.clientY - from[1]) * q)); };
+    $(id).onpointerup = $(id).onpointercancel = () => { $(id).onpointermove = null; };
+  };
+  $(id).onkeydown = (e) => {
+    const s = e.shiftKey ? 10 : 1, by = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+    if (by) { e.preventDefault(); go(line[key][0] + by[0], line[key][1] + by[1]); }
+  };
+}
+$('real').oninput = $('realUnit').onchange = drawLine;
+$('measureStop').onclick = () => $('ruler').close();
+$('measureForm').onsubmit = (e) => {
+  e.preventDefault();
+  const { px, um } = drawLine();
+  if (!um) return;
+  $('ruler').close();
+  setScale(panels[chosen], um, 'measured', { px, real: `${$('real').value.trim()} ${$('realUnit').value}` });
+};
+
+// ---------- saving ----------
+async function save(kind) {
+  const lay = layout(), scale = fig.dpi / 25.4, c = el('canvas', { width: Math.round(lay.width * scale), height: Math.round(lay.height * scale) }), name = `${t('fileName')}.${kind === 'png' ? 'png' : 'tif'}`;
+  try {
+    if (c.width > 16384 || c.height > 16384 || c.width * c.height > 2e8) throw new Error('too large');
+    const g = c.getContext('2d');
+    drawFigure(g, scale);
+    if (kind === 'png') {
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      download(name, Calc.pngWithDpi(await blob.arrayBuffer(), fig.dpi), 'image/png');
+    } else download(name, Tiff.write(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, fig.dpi), 'image/tiff');
+    say('saved', { name });
+  } catch { say('saveFail'); }
+}
+$('png').onclick = () => save('png');
+$('tiff').onclick = () => save('tiff');
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('caption').value); say('copied'); } catch { $('caption').select(); say('copyFail'); } };
+
+$('example').onclick = () => {
+  for (const e of Example.make()) {
+    const p = panel(e.name, { base: e.canvas, raw: e.raw, um: e.um, from: 'example', tint: e.tint });
+    p.marks = (e.marks ?? []).map((m) => newMark(m.kind, { ...m, text: m.text ? t('exNucleus') : '' }));
+    panels.push(p);
+  }
+  chosen = 1;
+  render();
+};
+onFiles(add);
+addEventListener('paste', (e) => { const files = [...e.clipboardData.files]; if (files.length) { seal(); add(files); } });
+new ResizeObserver(redraw).observe($('stage'));
+start();
+</script>
+</body>
+</html>
