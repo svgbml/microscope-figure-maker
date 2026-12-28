@@ -42,6 +42,33 @@ const Calc = {
   // Pixels of the picture per inch of paper.
   dpi: (p, box) => Calc.view(p, box.w / box.h).w / box.w * 25.4,
 
+  // Marks lie on the picture, in picture pixels, so they move along with crop and zoom.
+  distance: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+  outlineArea(points) { // shoelace formula, for an outline that closes itself and does not cross itself
+    let s = 0;
+    points.forEach(([x, y], i) => { const [u, v] = points[(i + 1) % points.length]; s += x * v - u * y; });
+    return Math.abs(s) / 2;
+  },
+  // { px, um }: pixels and µm for a length, square pixels and µm² for an area. um is null without a scale.
+  measure(p, m) {
+    const px = m.kind === 'area' ? Calc.outlineArea(m.points) : Calc.distance(m.a, m.b);
+    return { px, um: p.um ? px * (m.kind === 'area' ? p.um ** 2 : p.um) : null };
+  },
+  areaUnit: (um2) => (um2 < 0.1 ? [um2 * 1e6, 'nm²'] : um2 < 1e5 ? [um2, 'µm²'] : [um2 / 1e6, 'mm²']),
+  // An inset enlarges a part of the picture in a corner of its own panel. src is that part, in picture pixels;
+  // x, y, w and h are the place in the panel. The factor drops when the inset would not fit.
+  inset(p, m, view, w, h, pad) {
+    const q = w / view.w, x = Math.max(0, Math.min(m.a[0], m.b[0])), y = Math.max(0, Math.min(m.a[1], m.b[1]));
+    const src = { x, y, w: Math.max(1, Math.min(p.w, Math.max(m.a[0], m.b[0])) - x), h: Math.max(1, Math.min(p.h, Math.max(m.a[1], m.b[1])) - y) };
+    const factor = Math.min(m.factor, (w - 2 * pad) / (src.w * q), (h - 2 * pad) / (src.h * q)), iw = src.w * q * factor, ih = src.h * q * factor;
+    return { src, factor, w: iw, h: ih, x: m.corner.includes('left') ? pad : w - pad - iw, y: m.corner.includes('top') ? pad : h - pad - ih };
+  },
+  // The distance from a point to a line piece.
+  toSegment([x, y], [ax, ay], [bx, by]) {
+    const dx = bx - ax, dy = by - ay, f = Calc.clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(x - ax - f * dx, y - ay - f * dy);
+  },
+
   letter(i, style) {
     if (style === 'none') return '';
     let s = '';

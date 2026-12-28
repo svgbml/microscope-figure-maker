@@ -32,6 +32,9 @@ Een schaal kun je onder een naam bewaren, zoals *40x*, en later opnieuw gebruike
 - PNG, JPEG en TIFF openen: 8, 16 en 32 bit, grijs, RGB en palet, ook bestanden met meer lagen
 - Uitsnede kiezen, en alle panelen in één keer dezelfde vergroting geven
 - Zwart- en witpunt lineair aanpassen, en een kleur geven aan grijze fluorescentiebeelden
+- Pijlen met tekst zetten
+- Lengtes en oppervlakken meten op de foto, met de waarde in de figuur en alle metingen in een CSV-bestand
+- Een deel uitvergroot in een hoek van het paneel tonen, met een eigen schaalbalk
 - De figuur indelen in millimeters en opslaan met 150, 300 of 600 dpi
 - Waarschuwen bij een ontbrekende schaal, te weinig pixels of een balk die niet past
 - Een tekst voor het bijschrift maken, met schaalbalken, pixelgrootte en zwart- en witpunt per paneel
@@ -43,6 +46,9 @@ Je beelden blijven op je eigen computer. Zodra je een bestand opent, blokkeert d
 ## Waar je op moet letten
 
 - De schaalbalk is zo goed als de schaal die je invoert. Het programma kan niet zien of die klopt.
+- Een meting is zo nauwkeurig als de schaal en als de plek waar je de punten zet. Zoom eerst in, of verplaats een punt met de pijltjestoetsen: één druk is één pixel.
+- Een oppervlak klopt alleen als de omtrek zichzelf niet kruist.
+- Een uitvergroting voegt geen detail toe. Het programma waarschuwt als er minder dan 300 dpi overblijft.
 - Merkbestanden zoals .czi, .lif en .nd2, BigTIFF en TIFF met JPEG-compressie worden niet gelezen. Exporteer ze als gewone TIFF.
 - De indeling wordt niet bewaard als je het programma sluit.
 - Voor studie en verslagen; niet gevalideerd voor zaakonderzoek.
@@ -50,6 +56,7 @@ Je beelden blijven op je eigen computer. Zodra je een bestand opent, blokkeert d
 Getest in Chromium:
 
 - In de opgeslagen figuur is de schaalbalk vergeleken met de strepen van een getekende objectmicrometer. Het verschil was kleiner dan een tiende pixel, bij 300 en 600 dpi.
+- Met de muis gemeten op dezelfde objectmicrometer: 400 µm gaf 400 µm, een rechthoek van 26.000 µm² gaf 26.000 µm². In een uitvergroting van 2,5× stonden de strepen 2,5 keer zo ver uit elkaar.
 - De TIFF-lezer is vergeleken met bestanden uit tifffile en Pillow, en geprobeerd met een echte ImageJ-stapel van [scikit-image](https://gitlab.com/scikit-image/data).
 
 Niet getest: Firefox, Safari en bestanden rechtstreeks uit microscoopsoftware.
@@ -70,7 +77,7 @@ Het is een browserprogramma in JavaScript, omdat het zo zonder installatie werkt
 node --test            # tests
 node build.js          # maakt dist/Microscope-Figure-Maker.html
 node look.js           # maakt schermafbeeldingen (heeft Playwright nodig)
-node look-measure.js   # bedient het programma en meet de schaalbalk na (heeft Playwright nodig)
+node look-measure.js   # bedient het programma en meet de figuur na (heeft Playwright nodig)
 ```
 
 `test-data/make.py` maakt de TIFF-bestanden voor de tests.

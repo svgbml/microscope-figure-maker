@@ -31,7 +31,7 @@
   <div id="stage">
     <canvas id="rulerX" aria-hidden="true"></canvas>
     <canvas id="rulerY" aria-hidden="true"></canvas>
-    <div id="sheet"><canvas id="art" role="img"></canvas><div id="slots"></div></div>
+    <div id="sheet"><canvas id="art" role="img"></canvas><div id="slots"></div><div id="grips"></div><canvas id="lens" width="132" height="132" hidden aria-hidden="true"></canvas></div>
     <p id="sizeNote"></p>
   </div>
 </main>
@@ -63,6 +63,22 @@
     <label class="slide"><span data-t="white"></span><input type="range" id="white"><output id="whiteOut"></output></label>
     <label class="field" id="tintRow"><span data-t="tint"></span><select id="tint"></select></label>
     <div class="row"><button type="button" id="auto" data-t="auto"></button><button type="button" id="reset" data-t="reset"></button><button type="button" id="same" data-t="same"></button></div>
+
+    <h3 data-t="marksTitle"></h3>
+    <div class="row" id="tools">
+      <button type="button" id="mark_arrow" data-t="mark_arrow"></button><button type="button" id="mark_length" data-t="mark_length"></button><button type="button" id="mark_area" data-t="mark_area"></button><button type="button" id="mark_inset" data-t="mark_inset"></button>
+    </div>
+    <p id="toolHint" role="status"></p>
+    <ul id="marks"></ul>
+    <div id="markBox" class="fields" hidden>
+      <label class="field" id="markTextRow"><span data-t="markText"></span><input type="text" id="markText" maxlength="60"></label>
+      <label class="field" id="markFactorRow"><span data-t="markFactor"></span><input type="number" id="markFactor" min="1.5" max="20" step="0.5"></label>
+      <label class="field" id="markCornerRow"><span data-t="markCorner"></span><select id="markCorner"></select></label>
+      <label class="field"><span data-t="markColor"></span><select id="markColor"></select></label>
+      <label class="check" id="markValueRow"><input type="checkbox" id="markValue"><span id="markValueText"></span></label>
+      <button type="button" id="markRemove" data-t="markRemove"></button>
+    </div>
+    <button type="button" id="csv" data-t="csv"></button>
   </section>
 
   <section>
@@ -77,6 +93,7 @@
       <label class="field"><span data-t="corner"></span><select id="corner"></select></label>
       <label class="field"><span data-t="ink"></span><select id="ink"></select></label>
       <label class="field"><span data-t="thick"></span><input type="number" id="thick" min="0.5" max="10" step="0.5"></label>
+      <label class="field"><span data-t="markThick"></span><input type="number" id="markThick" min="0.5" max="6" step="0.25"></label>
       <label class="field"><span data-t="textSize"></span><input type="number" id="textSize" min="4" max="24" step="1"></label>
     </div>
     <label class="check"><input type="checkbox" id="label"><span data-t="label"></span></label>

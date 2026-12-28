@@ -65,8 +65,8 @@ globalThis.Example = {
     });
     return [
       { name: 'wangcellen-10x.png', um: 0.65, canvas: cheek(3, 0.65, 190) },
-      { name: 'wangcellen-40x.png', um: 0.1625, canvas: cheek(12, 0.1625, 14) },
-      { name: 'kernen-20x.tif', um: 0.325, raw: nuclei(8, 0.325), tint: 'cyan' },
+      { name: 'wangcellen-40x.png', um: 0.1625, canvas: cheek(12, 0.1625, 14), marks: [{ kind: 'length', a: [262, 236], b: [262, 616] }, { kind: 'arrow', a: [1330, 610], b: [1158, 722], text: true }] },
+      { name: 'kernen-20x.tif', um: 0.325, raw: nuclei(8, 0.325), tint: 'cyan', marks: [{ kind: 'inset', a: [540, 990], b: [720, 1140], factor: 3, corner: 'top_right' }] },
       { name: 'objectmicrometer-20x.png', um: 0.325, canvas: micrometer(0.325) },
     ];
   },

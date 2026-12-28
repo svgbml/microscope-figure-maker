@@ -61,6 +61,24 @@ test('window on the picture stays inside it, and panels get the same magnificati
   near(Calc.umPerMm({ ...ps[0], zoom: z[0] }, box), Calc.umPerMm({ ...ps[1], zoom: z[1] }, box));
   near(Calc.dpi(pic(), box), 1600 / 80 * 25.4);
 });
+test('measurements: length and area, with and without a scale', () => {
+  const p = pic({ um: 0.5 }), square = [[0, 0], [100, 0], [100, 50], [0, 50]], r = 200;
+  assert.deepEqual(Calc.measure(p, { kind: 'length', a: [10, 10], b: [40, 50] }), { px: 50, um: 25 });
+  assert.deepEqual(Calc.measure(p, { kind: 'area', points: square }), { px: 5000, um: 1250 });
+  assert.equal(Calc.outlineArea([...square].reverse()), 5000);
+  assert.equal(Calc.measure({ ...p, um: null }, { kind: 'area', points: square }).um, null);
+  near(Calc.outlineArea(Array.from({ length: 720 }, (_, i) => [500 + r * Math.cos(i / 360 * Math.PI), 500 + r * Math.sin(i / 360 * Math.PI)])), Math.PI * r * r, 1e-4);
+  assert.deepEqual([0.05, 12, 2e5].map((a) => Calc.areaUnit(a)[1]), ['nm²', 'µm²', 'mm²']);
+  near(Calc.areaUnit(2e5)[0], 0.2);
+});
+test('inset: the right part, the right size, and never outside its panel', () => {
+  const p = pic(), v = Calc.view(p, 4 / 3), m = { a: [300, 200], b: [100, 100], factor: 3, corner: 'top_right' };
+  // The panel is 800 wide for 1600 pixels, so 200 pixels are 100 wide and three times enlarged 300.
+  assert.deepEqual(Calc.inset(p, m, v, 800, 600, 10), { src: { x: 100, y: 100, w: 200, h: 100 }, factor: 3, w: 300, h: 150, x: 490, y: 10 });
+  assert.deepEqual((({ x, y }) => [x, y])(Calc.inset(p, { ...m, corner: 'bottom_left' }, v, 800, 600, 10)), [10, 440]);
+  const big = Calc.inset(p, { ...m, factor: 20 }, v, 800, 600, 10);
+  near(big.w, 780); near(big.factor, 7.8);
+});
 test('layout in millimetres and letters', () => {
   const l = Calc.layout({ width: 170, columns: 2, gap: 2, aspect: 4 / 3, head: 5 }, 3);
   assert.deepEqual([l.w, l.h, l.height], [84, 63, 138]);

@@ -34,6 +34,52 @@ require('./tiff.js');
   assert.deepEqual([p300.w, p300.h], [Math.round(170 / 25.4 * 300), Math.round(128 / 25.4 * 300)]);
   await checkD(600, 100);
 
+  // Measure on panel D by dragging: 400 µm between two long lines, and a rectangle around 40 steps of 10 µm.
+  const slot = page.locator('.slot').nth(3), sb = await slot.boundingBox(), put = (x, y) => [sb.x + x / 1600 * sb.width, sb.y + y / 1200 * sb.height];
+  const path = async (points) => { await page.mouse.move(...put(...points[0])); await page.mouse.down(); for (const q of points.slice(1)) await page.mouse.move(...put(...q), { steps: 6 }); await page.mouse.up(); };
+  const step = 10 / 0.325, x1 = 60, x2 = 60 + 40 * step;
+  await page.click('#mark_length');
+  await page.mouse.move(...put(x1, 700)); await page.mouse.down(); await page.mouse.move(...put(x2, 700), { steps: 6 });
+  await page.waitForTimeout(100);
+  assert.ok(await page.isVisible('#lens')); // the magnifier stays while dragging
+  await page.mouse.up();
+  assert.ok(!await page.isVisible('#lens'));
+  const value = () => page.evaluate(() => Calc.measure(panels[3], picked));
+  let got = await value();
+  console.log(`length by dragging: ${got.um.toFixed(2)} µm; real 400`);
+  assert.ok(Math.abs(got.um - 400) < 1.5);
+  await page.locator('#grips button').nth(1).focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  assert.ok(Math.abs((await value()).px - got.px - 3) < 0.01);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  await page.click('#mark_area');
+  await path([[x1, 700], [x2, 700], [x2, 900], [x1, 900], [x1, 710]]);
+  got = await value();
+  console.log(`area by dragging: ${got.um.toFixed(0)} µm²; real ${400 * 200 * 0.325}`);
+  assert.ok(Math.abs(got.um / (400 * 200 * 0.325) - 1) < 0.01);
+  await page.fill('#markText', 'vak');
+  const csv = fs.readFileSync(await save('#csv', 'metingen.csv'), 'utf8');
+  assert.match(csv, /D;objectmicrometer-20x\.png;1;Oppervlak;vak;2[56]\d{3}(,\d+)?;µm²;/);
+  assert.equal(csv.trim().split('\r\n').length, 4); // the heading, one length in B, a length and an area in D
+
+  // An inset of a known part: in the saved file the lines are that many times as far apart.
+  await page.click('#mark_inset');
+  await path([[x1 + 2.5 * step, 440], [x1 + 14.5 * step, 600]]);
+  await page.fill('#markFactor', '2.5'); await page.locator('#markFactor').blur();
+  await page.selectOption('#markCorner', 'bottom_left');
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `${__dirname}/shots/marks.png` });
+  const p600 = await pixels(await save('#tiff', 'figure-marks.tif')), k6 = 600 / 25.4;
+  const ins = await page.evaluate(() => { const l = Calc.layout(fig, 4).panels[3], i = Calc.inset(panels[3], picked, Calc.view(panels[3], 4 / 3), l.w, l.h, 2); return { x: l.x + i.x, y: l.y + i.y, w: i.w, h: i.h }; });
+  const large = runs(p600, Math.round((ins.y + ins.h * 0.4) * k6), Math.round((ins.x + 0.6) * k6), Math.round((ins.x + ins.w - 0.6) * k6)).filter((r) => r.n > 3);
+  const apart = (r) => (r.at(-1).at - r[0].at) / (r.length - 1), ratio = apart(large) / (84 * k6 / 1600 * step);
+  console.log(`inset: lines ${ratio.toFixed(3)} times as far apart; asked 2.5`);
+  assert.equal(large.length, 12);
+  assert.ok(Math.abs(ratio - 2.5) < 0.01);
+  assert.match(await page.inputValue('#caption'), /Uitvergroting in D: 2,5×/);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { panels[3].marks = []; change(); });
+
   // Forget the scale of the micrometer and measure it again with the two points.
   await page.click('.slot >> nth=3');
   await page.fill('#scale', ''); await page.press('#scale', 'Enter'); await page.locator('#scale').blur();
